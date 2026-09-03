@@ -130,6 +130,13 @@
     <!-- Toasts & Validation -->
     <string name="export_success_toast">Экспортировано карт: %1$d</string>
     <string name="import_success_toast">Импортировано карт: %1$d</string>
+    <string name="import_result_with_duplicates">Импортировано карт: %1$d (пропущено дубликатов: %2$d)</string>
+    <string name="import_all_duplicates">Все карты уже есть в кошельке (пропущено дубликатов: %1$d)</string>
+    <string name="import_catima_success_toast">Импортировано из Catima карт: %1$d</string>
+    <string name="import_catima_result_with_duplicates">Импортировано из Catima карт: %1$d (пропущено дубликатов: %2$d)</string>
+    <string name="import_catima_all_duplicates">Все карты Catima уже есть в кошельке (пропущено: %1$d)</string>
+    <string name="duplicate_card_warning">Карта «%1$s» с этим номером уже есть в кошельке</string>
+    <string name="validation_card_duplicate">Карта с таким названием и номером уже существует</string>
     <string name="category_added_toast">Категория «%1$s» добавлена</string>
     <string name="category_deleted_toast">Категория удалена</string>
     <string name="validation_title_empty">Введите название карты или магазина</string>

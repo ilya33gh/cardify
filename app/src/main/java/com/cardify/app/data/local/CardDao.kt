@@ -24,6 +24,9 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' OR barcodeValue LIKE '%' || :query || '%' ORDER BY isFavorite DESC, lastUsedAt DESC")
     fun searchCards(query: String): Flow<List<CardEntity>>
 
+    @Query("SELECT * FROM cards WHERE TRIM(barcodeValue) = TRIM(:barcodeValue)")
+    suspend fun getCardsByBarcode(barcodeValue: String): List<CardEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCard(card: CardEntity): Long
 

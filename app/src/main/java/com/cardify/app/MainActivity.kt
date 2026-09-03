@@ -120,23 +120,39 @@ class MainActivity : FragmentActivity() {
                         deepLinkUri?.let { uri ->
                             val cards = com.cardify.app.domain.util.CardDeepLinkHelper.parseDeepLinkCards(uri)
                             if (cards.size > 1) {
-                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                     app.cardRepository.batchImportCards(cards)
                                 }
-                                android.widget.Toast.makeText(this@MainActivity, "Импортировано карт: ${cards.size}", android.widget.Toast.LENGTH_SHORT).show()
+                                val message = when {
+                                    result.duplicateCount > 0 && result.importedCount > 0 ->
+                                        getString(R.string.import_result_with_duplicates, result.importedCount, result.duplicateCount)
+                                    result.duplicateCount > 0 && result.importedCount == 0 ->
+                                        getString(R.string.import_all_duplicates, result.duplicateCount)
+                                    else ->
+                                        getString(R.string.import_success_toast, result.importedCount)
+                                }
+                                android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_SHORT).show()
                             } else if (cards.size == 1) {
                                 val payload = cards.first()
-                                navController.navigate(
-                                    com.cardify.app.ui.navigation.NavRoute.AddCard.createRoute(
-                                        barcodeValue = payload.barcodeValue,
-                                        formatName = payload.barcodeFormat,
-                                        title = payload.title,
-                                        colorHex = payload.colorHex,
-                                        notes = payload.notes,
-                                        categoryName = payload.categoryName
-                                    )
-                                ) {
-                                    launchSingleTop = true
+                                val duplicate = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    app.cardRepository.findDuplicate(payload.title, payload.barcodeValue)
+                                }
+                                if (duplicate != null) {
+                                    val message = getString(R.string.duplicate_card_warning, payload.title.ifBlank { "Карта" })
+                                    android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_SHORT).show()
+                                } else {
+                                    navController.navigate(
+                                        com.cardify.app.ui.navigation.NavRoute.AddCard.createRoute(
+                                            barcodeValue = payload.barcodeValue,
+                                            formatName = payload.barcodeFormat,
+                                            title = payload.title,
+                                            colorHex = payload.colorHex,
+                                            notes = payload.notes,
+                                            categoryName = payload.categoryName
+                                        )
+                                    ) {
+                                        launchSingleTop = true
+                                    }
                                 }
                             }
                             pendingDeepLinkUri.value = null

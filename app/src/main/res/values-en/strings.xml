@@ -130,6 +130,13 @@
     <!-- Toasts & Validation -->
     <string name="export_success_toast">Exported %1$d cards</string>
     <string name="import_success_toast">Imported %1$d cards</string>
+    <string name="import_result_with_duplicates">Imported %1$d cards (skipped %2$d duplicates)</string>
+    <string name="import_all_duplicates">All cards are already in your wallet (skipped %1$d duplicates)</string>
+    <string name="import_catima_success_toast">Imported %1$d cards from Catima</string>
+    <string name="import_catima_result_with_duplicates">Imported from Catima: %1$d (skipped %2$d duplicates)</string>
+    <string name="import_catima_all_duplicates">All Catima cards are already in your wallet (skipped: %1$d)</string>
+    <string name="duplicate_card_warning">Card \"%1$s\" with this number is already in your wallet</string>
+    <string name="validation_card_duplicate">A card with this title and number already exists</string>
     <string name="category_added_toast">Category \"%1$s\" added</string>
     <string name="category_deleted_toast">Category deleted</string>
     <string name="validation_title_empty">Please enter a card title</string>

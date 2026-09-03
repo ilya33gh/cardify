@@ -188,7 +188,12 @@ class SettingsViewModel(
             _isImporting.value = true
             val result = backupRepository.importFromJson(uri)
             _isImporting.value = false
-            _message.value = if (result.isSuccess) "Импортировано карт: ${result.getOrNull()}" else "Ошибка импорта: ${result.exceptionOrNull()?.message}"
+            _message.value = if (result.isSuccess) {
+                val summary = result.getOrNull()!!
+                formatImportMessage(summary.importedCount, summary.duplicateCount)
+            } else {
+                "Ошибка импорта: ${result.exceptionOrNull()?.message}"
+            }
         }
     }
 
@@ -197,7 +202,12 @@ class SettingsViewModel(
             _isImporting.value = true
             val result = backupRepository.importFromCatima(uri)
             _isImporting.value = false
-            _message.value = if (result.isSuccess) "Импортировано из Catima карт: ${result.getOrNull()}" else "Ошибка импорта Catima: ${result.exceptionOrNull()?.message}"
+            _message.value = if (result.isSuccess) {
+                val summary = result.getOrNull()!!
+                formatCatimaImportMessage(summary.importedCount, summary.duplicateCount)
+            } else {
+                "Ошибка импорта Catima: ${result.exceptionOrNull()?.message}"
+            }
         }
     }
 
@@ -205,9 +215,31 @@ class SettingsViewModel(
         if (cards.isEmpty()) return
         viewModelScope.launch {
             _isImporting.value = true
-            val count = backupRepository.batchImportCards(cards)
+            val summary = backupRepository.batchImportCards(cards)
             _isImporting.value = false
-            _message.value = "Импортировано карт: $count"
+            _message.value = formatImportMessage(summary.importedCount, summary.duplicateCount)
+        }
+    }
+
+    private fun formatImportMessage(imported: Int, duplicates: Int): String {
+        return when {
+            duplicates > 0 && imported > 0 ->
+                "Импортировано карт: $imported (пропущено дубликатов: $duplicates)"
+            duplicates > 0 && imported == 0 ->
+                "Все карты уже есть в кошельке (пропущено дубликатов: $duplicates)"
+            else ->
+                "Импортировано карт: $imported"
+        }
+    }
+
+    private fun formatCatimaImportMessage(imported: Int, duplicates: Int): String {
+        return when {
+            duplicates > 0 && imported > 0 ->
+                "Импортировано из Catima карт: $imported (пропущено дубликатов: $duplicates)"
+            duplicates > 0 && imported == 0 ->
+                "Все карты Catima уже есть в кошельке (пропущено: $duplicates)"
+            else ->
+                "Импортировано из Catima карт: $imported"
         }
     }
 

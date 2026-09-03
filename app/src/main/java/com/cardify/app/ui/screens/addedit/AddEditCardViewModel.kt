@@ -144,6 +144,21 @@ class AddEditCardViewModel(
         }
 
         viewModelScope.launch {
+            val duplicate = cardRepository.findDuplicate(
+                title = currentState.title.trim(),
+                barcodeValue = currentState.barcodeValue.trim(),
+                excludeId = currentState.cardId
+            )
+            if (duplicate != null) {
+                _formState.update {
+                    it.copy(
+                        errorMessage = "Карта с таким названием и номером уже существует",
+                        errorTimestamp = System.currentTimeMillis()
+                    )
+                }
+                return@launch
+            }
+
             val card = LoyaltyCard(
                 id = currentState.cardId,
                 title = currentState.title.trim(),
