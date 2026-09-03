@@ -26,6 +26,7 @@ data class AddEditCardUiState(
     val categories: List<CardCategory> = emptyList(),
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
+    val errorMessageResId: Int? = null,
     val errorTimestamp: Long = 0L,
     val isLoading: Boolean = false
 )
@@ -112,7 +113,8 @@ class AddEditCardViewModel(
         if (currentState.title.isBlank()) {
             _formState.update {
                 it.copy(
-                    errorMessage = "Введите название карты или магазина",
+                    errorMessage = null,
+                    errorMessageResId = com.cardify.app.R.string.validation_title_empty,
                     errorTimestamp = System.currentTimeMillis()
                 )
             }
@@ -121,7 +123,8 @@ class AddEditCardViewModel(
         if (currentState.barcodeValue.isBlank()) {
             _formState.update {
                 it.copy(
-                    errorMessage = "Введите номер карты или штрихкод",
+                    errorMessage = null,
+                    errorMessageResId = com.cardify.app.R.string.validation_code_empty,
                     errorTimestamp = System.currentTimeMillis()
                 )
             }
@@ -137,6 +140,7 @@ class AddEditCardViewModel(
             _formState.update {
                 it.copy(
                     errorMessage = validationError,
+                    errorMessageResId = null,
                     errorTimestamp = System.currentTimeMillis()
                 )
             }
@@ -152,7 +156,8 @@ class AddEditCardViewModel(
             if (duplicate != null) {
                 _formState.update {
                     it.copy(
-                        errorMessage = "Карта с таким названием и номером уже существует",
+                        errorMessage = null,
+                        errorMessageResId = com.cardify.app.R.string.validation_card_duplicate,
                         errorTimestamp = System.currentTimeMillis()
                     )
                 }

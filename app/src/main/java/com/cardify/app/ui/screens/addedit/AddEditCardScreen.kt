@@ -71,9 +71,10 @@ fun AddEditCardScreen(
 
     LaunchedEffect(uiState.errorTimestamp) {
         if (uiState.errorTimestamp > 0L) {
-            uiState.errorMessage?.let { msg ->
+            val msg = uiState.errorMessageResId?.let { context.getString(it) } ?: uiState.errorMessage
+            msg?.let {
                 hapticHelper.performDestructiveWarning()
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
             }
         }
     }

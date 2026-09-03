@@ -15,6 +15,7 @@ import com.cardify.app.domain.model.CardCategory
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
+import com.cardify.app.R
 import com.cardify.app.ui.components.HapticPreference
 
 data class SecurityTuple(
@@ -22,6 +23,12 @@ data class SecurityTuple(
     val timeout: Int,
     val flagSecure: Boolean,
     val privacy: Boolean
+)
+
+data class MessageState(
+    val text: String? = null,
+    val resId: Int? = null,
+    val args: List<Any> = emptyList()
 )
 
 data class SettingsUiState(
@@ -36,7 +43,9 @@ data class SettingsUiState(
     val isPrivacyModeEnabled: Boolean = false,
     val isExporting: Boolean = false,
     val isImporting: Boolean = false,
-    val message: String? = null
+    val message: String? = null,
+    val messageResId: Int? = null,
+    val messageArgs: List<Any> = emptyList()
 )
 
 class SettingsViewModel(
@@ -44,12 +53,12 @@ class SettingsViewModel(
     private val backupRepository: BackupRepository
 ) : ViewModel() {
 
-    private val _message = MutableStateFlow<String?>(null)
+    private val _messageState = MutableStateFlow(MessageState())
     private val _isExporting = MutableStateFlow(false)
     private val _isImporting = MutableStateFlow(false)
 
-    private val actionState = combine(_isExporting, _isImporting, _message) { exporting, importing, msg ->
-        Triple(exporting, importing, msg)
+    private val actionState = combine(_isExporting, _isImporting, _messageState) { exporting, importing, msgState ->
+        Triple(exporting, importing, msgState)
     }
 
     private val securityState = combine(
@@ -76,7 +85,7 @@ class SettingsViewModel(
         themeTupleState,
         securityState,
         actionState
-    ) { categories, language, (themeMode, isDynamicColor, isHaptic), sec, (exporting, importing, msg) ->
+    ) { categories, language, (themeMode, isDynamicColor, isHaptic), sec, (exporting, importing, msgState) ->
         SettingsUiState(
             categories = categories,
             currentLanguage = language,
@@ -89,7 +98,9 @@ class SettingsViewModel(
             isPrivacyModeEnabled = sec.privacy,
             isExporting = exporting,
             isImporting = importing,
-            message = msg
+            message = msgState.text,
+            messageResId = msgState.resId,
+            messageArgs = msgState.args
         )
     }.stateIn(
         scope = viewModelScope,
@@ -141,7 +152,7 @@ class SettingsViewModel(
                     orderIndex = count
                 )
             )
-            _message.value = "Категория «$name» добавлена"
+            setMessage(R.string.category_added_toast, listOf(name.trim()))
         }
     }
 
@@ -149,7 +160,7 @@ class SettingsViewModel(
         if (category.name.isBlank()) return
         viewModelScope.launch {
             categoryRepository.updateCategory(category)
-            _message.value = "Категория «${category.name}» обновлена"
+            setMessage("Категория «${category.name}» обновлена")
         }
     }
 
@@ -165,7 +176,7 @@ class SettingsViewModel(
     fun deleteCategory(categoryId: Long) {
         viewModelScope.launch {
             categoryRepository.deleteCategory(categoryId)
-            _message.value = "Категория удалена"
+            setMessage(R.string.category_deleted_toast)
         }
     }
 
@@ -174,7 +185,11 @@ class SettingsViewModel(
             _isExporting.value = true
             val result = backupRepository.exportToJson(uri)
             _isExporting.value = false
-            _message.value = if (result.isSuccess) "Экспортировано карт: ${result.getOrNull()}" else "Ошибка экспорта: ${result.exceptionOrNull()?.message}"
+            if (result.isSuccess) {
+                setMessage(R.string.export_success_toast, listOf(result.getOrNull() ?: 0))
+            } else {
+                setMessage("Ошибка экспорта: ${result.exceptionOrNull()?.message}")
+            }
         }
     }
 
@@ -188,11 +203,17 @@ class SettingsViewModel(
             _isImporting.value = true
             val result = backupRepository.importFromJson(uri)
             _isImporting.value = false
-            _message.value = if (result.isSuccess) {
+            if (result.isSuccess) {
                 val summary = result.getOrNull()!!
-                formatImportMessage(summary.importedCount, summary.duplicateCount)
+                if (summary.duplicateCount > 0 && summary.importedCount > 0) {
+                    setMessage(R.string.import_result_with_duplicates, listOf(summary.importedCount, summary.duplicateCount))
+                } else if (summary.duplicateCount > 0 && summary.importedCount == 0) {
+                    setMessage(R.string.import_all_duplicates, listOf(summary.duplicateCount))
+                } else {
+                    setMessage(R.string.import_success_toast, listOf(summary.importedCount))
+                }
             } else {
-                "Ошибка импорта: ${result.exceptionOrNull()?.message}"
+                setMessage("Ошибка импорта: ${result.exceptionOrNull()?.message}")
             }
         }
     }
@@ -202,11 +223,17 @@ class SettingsViewModel(
             _isImporting.value = true
             val result = backupRepository.importFromCatima(uri)
             _isImporting.value = false
-            _message.value = if (result.isSuccess) {
+            if (result.isSuccess) {
                 val summary = result.getOrNull()!!
-                formatCatimaImportMessage(summary.importedCount, summary.duplicateCount)
+                if (summary.duplicateCount > 0 && summary.importedCount > 0) {
+                    setMessage(R.string.import_catima_result_with_duplicates, listOf(summary.importedCount, summary.duplicateCount))
+                } else if (summary.duplicateCount > 0 && summary.importedCount == 0) {
+                    setMessage(R.string.import_catima_all_duplicates, listOf(summary.duplicateCount))
+                } else {
+                    setMessage(R.string.import_catima_success_toast, listOf(summary.importedCount))
+                }
             } else {
-                "Ошибка импорта Catima: ${result.exceptionOrNull()?.message}"
+                setMessage("Ошибка импорта Catima: ${result.exceptionOrNull()?.message}")
             }
         }
     }
@@ -217,34 +244,26 @@ class SettingsViewModel(
             _isImporting.value = true
             val summary = backupRepository.batchImportCards(cards)
             _isImporting.value = false
-            _message.value = formatImportMessage(summary.importedCount, summary.duplicateCount)
+            if (summary.duplicateCount > 0 && summary.importedCount > 0) {
+                setMessage(R.string.import_result_with_duplicates, listOf(summary.importedCount, summary.duplicateCount))
+            } else if (summary.duplicateCount > 0 && summary.importedCount == 0) {
+                setMessage(R.string.import_all_duplicates, listOf(summary.duplicateCount))
+            } else {
+                setMessage(R.string.import_success_toast, listOf(summary.importedCount))
+            }
         }
     }
 
-    private fun formatImportMessage(imported: Int, duplicates: Int): String {
-        return when {
-            duplicates > 0 && imported > 0 ->
-                "Импортировано карт: $imported (пропущено дубликатов: $duplicates)"
-            duplicates > 0 && imported == 0 ->
-                "Все карты уже есть в кошельке (пропущено дубликатов: $duplicates)"
-            else ->
-                "Импортировано карт: $imported"
-        }
+    private fun setMessage(resId: Int, args: List<Any> = emptyList()) {
+        _messageState.value = MessageState(resId = resId, args = args)
     }
 
-    private fun formatCatimaImportMessage(imported: Int, duplicates: Int): String {
-        return when {
-            duplicates > 0 && imported > 0 ->
-                "Импортировано из Catima карт: $imported (пропущено дубликатов: $duplicates)"
-            duplicates > 0 && imported == 0 ->
-                "Все карты Catima уже есть в кошельке (пропущено: $duplicates)"
-            else ->
-                "Импортировано из Catima карт: $imported"
-        }
+    private fun setMessage(text: String) {
+        _messageState.value = MessageState(text = text)
     }
 
     fun clearMessage() {
-        _message.value = null
+        _messageState.value = MessageState()
     }
 
     class Factory(

@@ -130,9 +130,13 @@ fun SettingsScreen(
 
     var showImportBottomSheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(uiState.message) {
-        uiState.message?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    LaunchedEffect(uiState.message, uiState.messageResId) {
+        val msg = uiState.messageResId?.let { resId ->
+            context.getString(resId, *uiState.messageArgs.toTypedArray())
+        } ?: uiState.message
+
+        msg?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
             viewModel.clearMessage()
         }
     }

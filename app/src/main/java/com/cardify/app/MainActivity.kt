@@ -138,7 +138,7 @@ class MainActivity : FragmentActivity() {
                                     app.cardRepository.findDuplicate(payload.title, payload.barcodeValue)
                                 }
                                 if (duplicate != null) {
-                                    val message = getString(R.string.duplicate_card_warning, payload.title.ifBlank { "Карта" })
+                                    val message = getString(R.string.duplicate_card_warning, payload.title.ifBlank { getString(R.string.card_preview_title) })
                                     android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_SHORT).show()
                                 } else {
                                     navController.navigate(
