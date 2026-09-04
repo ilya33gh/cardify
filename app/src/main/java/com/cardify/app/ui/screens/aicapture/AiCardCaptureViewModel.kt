@@ -13,6 +13,9 @@ import com.cardify.app.data.ai.GeminiCardRecognitionClient
 import com.cardify.app.data.repository.CategoryRepository
 import com.cardify.app.domain.model.AiCardRecognitionResult
 import com.cardify.app.domain.repository.AiCardRecognitionService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -63,6 +66,8 @@ class AiCardCaptureViewModel(
     private val _navigationEvents = MutableSharedFlow<AiCaptureNavigationEvent>()
     val navigationEvents: SharedFlow<AiCaptureNavigationEvent> = _navigationEvents.asSharedFlow()
 
+    private var analysisJob: Job? = null
+
     fun toggleTorch() {
         _uiState.value = _uiState.value.copy(isTorchOn = !_uiState.value.isTorchOn)
     }
@@ -81,24 +86,11 @@ class AiCardCaptureViewModel(
             step = AiCaptureStep.ANALYZING,
             errorMessage = null
         )
-        // Automatically check for barcode on this captured back bitmap if not found yet
-        if (_uiState.value.scannedBarcode == null) {
-            viewModelScope.launch {
-                val barcode = BarcodeScannerHelper.processBitmap(bitmap)
-                if (barcode != null) {
-                    _uiState.value = _uiState.value.copy(scannedBarcode = barcode)
-                }
-                startAnalysis()
-            }
-        } else {
-            startAnalysis()
-        }
+        startAnalysis()
     }
 
     fun onBarcodeDetected(result: ScannedBarcodeResult) {
-        if (_uiState.value.scannedBarcode == null && _uiState.value.step == AiCaptureStep.BACK) {
-            _uiState.value = _uiState.value.copy(scannedBarcode = result)
-        }
+        // No-op: Real-time barcode scanning is disabled in favor of analysis-time scanning
     }
 
     fun skipBackSide() {
@@ -131,6 +123,19 @@ class AiCardCaptureViewModel(
     }
 
     fun resetToFront() {
+        analysisJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            step = AiCaptureStep.FRONT,
+            frontBitmap = null,
+            backBitmap = null,
+            scannedBarcode = null,
+            isAnalyzing = false,
+            errorMessage = null
+        )
+    }
+
+    fun cancelAnalysis() {
+        analysisJob?.cancel()
         _uiState.value = _uiState.value.copy(
             step = AiCaptureStep.FRONT,
             frontBitmap = null,
@@ -142,7 +147,11 @@ class AiCardCaptureViewModel(
     }
 
     fun clearError() {
-        _uiState.value = _uiState.value.copy(errorMessage = null)
+        _uiState.value = _uiState.value.copy(
+            isAnalyzing = false,
+            step = AiCaptureStep.FRONT,
+            errorMessage = null
+        )
     }
 
     fun retryAnalysis() {
@@ -176,38 +185,68 @@ class AiCardCaptureViewModel(
             return
         }
 
-        _uiState.value = _uiState.value.copy(isAnalyzing = true, errorMessage = null)
+        _uiState.value = _uiState.value.copy(
+            isAnalyzing = true,
+            isTorchOn = false,
+            errorMessage = null
+        )
 
-        viewModelScope.launch {
+        analysisJob?.cancel()
+        analysisJob = viewModelScope.launch {
             try {
-                val categories = categoryRepository.getAllCategories().first().map { it.name }
                 val back = _uiState.value.backBitmap
 
-                val result = recognitionService.recognizeCard(
-                    frontImage = front,
-                    backImage = back,
-                    existingCategories = categories
-                )
+                // 1. Scan for QR-code / Barcode on captured photos in background during AI analysis
+                val barcodeDeferred = async(Dispatchers.Default) {
+                    var scanned: ScannedBarcodeResult? = null
+                    // Check back photo first (standard for loyalty cards)
+                    if (back != null) {
+                        scanned = BarcodeScannerHelper.processBitmap(back)
+                    }
+                    // If not found on back side, check front photo as well
+                    if (scanned == null) {
+                        scanned = BarcodeScannerHelper.processBitmap(front)
+                    }
+                    scanned
+                }
 
-                result.fold(
+                // 2. Concurrently fetch categories and invoke AI recognition service
+                val aiDeferred = async(Dispatchers.IO) {
+                    val categories = categoryRepository.getAllCategories().first().map { it.name }
+                    recognitionService.recognizeCard(
+                        frontImage = front,
+                        backImage = back,
+                        existingCategories = categories
+                    )
+                }
+
+                val scannedBarcode = barcodeDeferred.await()
+                val aiResult = aiDeferred.await()
+
+                aiResult.fold(
                     onSuccess = { recognizedData ->
-                        val barcode = _uiState.value.scannedBarcode
-                        _uiState.value = _uiState.value.copy(isAnalyzing = false)
+                        _uiState.value = _uiState.value.copy(
+                            isAnalyzing = false,
+                            scannedBarcode = scannedBarcode
+                        )
                         _navigationEvents.emit(
                             AiCaptureNavigationEvent.OnRecognitionSuccess(
                                 result = recognizedData,
-                                barcodeValue = barcode?.rawValue,
-                                barcodeFormat = barcode?.format?.name
+                                barcodeValue = scannedBarcode?.rawValue,
+                                barcodeFormat = scannedBarcode?.format?.name
                             )
                         )
                     },
                     onFailure = { error ->
                         _uiState.value = _uiState.value.copy(
                             isAnalyzing = false,
+                            scannedBarcode = scannedBarcode,
                             errorMessage = error.message ?: "Ошибка распознавания карты"
                         )
                     }
                 )
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                // Ignore cancellation
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isAnalyzing = false,

@@ -25,7 +25,14 @@ data class ScannedBarcodeResult(
 
 object BarcodeScannerHelper {
 
-    private val supportedFormats = listOf(
+    private val qrAnd2DFormats = listOf(
+        BarcodeFormat.QR_CODE,
+        BarcodeFormat.DATA_MATRIX,
+        BarcodeFormat.AZTEC,
+        BarcodeFormat.PDF_417
+    )
+
+    private val oneDFormats = listOf(
         BarcodeFormat.EAN_13,
         BarcodeFormat.EAN_8,
         BarcodeFormat.UPC_A,
@@ -34,17 +41,15 @@ object BarcodeScannerHelper {
         BarcodeFormat.CODE_39,
         BarcodeFormat.CODE_93,
         BarcodeFormat.CODABAR,
-        BarcodeFormat.ITF,
-        BarcodeFormat.QR_CODE,
-        BarcodeFormat.DATA_MATRIX,
-        BarcodeFormat.AZTEC,
-        BarcodeFormat.PDF_417
+        BarcodeFormat.ITF
     )
 
-    private fun createReader(): MultiFormatReader {
+    private val supportedFormats = qrAnd2DFormats + oneDFormats
+
+    private fun createReader(formats: List<BarcodeFormat> = supportedFormats): MultiFormatReader {
         val hints = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java).apply {
             put(DecodeHintType.TRY_HARDER, true)
-            put(DecodeHintType.POSSIBLE_FORMATS, supportedFormats)
+            put(DecodeHintType.POSSIBLE_FORMATS, formats)
             put(DecodeHintType.CHARACTER_SET, "UTF-8")
         }
         return MultiFormatReader().apply { setHints(hints) }
@@ -102,7 +107,47 @@ object BarcodeScannerHelper {
     }
 
     suspend fun processBitmap(bitmap: Bitmap): ScannedBarcodeResult? = withContext(Dispatchers.Default) {
-        decodeBitmapInternal(bitmap)
+        // 1. Optimize size for ZXing (max dimension ~1800px)
+        val maxDim = maxOf(bitmap.width, bitmap.height)
+        val workingBitmap = if (maxDim > 1800) {
+            val scale = 1800f / maxDim
+            Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * scale).toInt(),
+                (bitmap.height * scale).toInt(),
+                true
+            )
+        } else {
+            bitmap
+        }
+
+        // 2. Try default orientation
+        var result = decodeBitmapInternal(workingBitmap)
+        if (result != null) return@withContext result
+
+        // 3. Try rotated 90 degrees (cards held vertically)
+        try {
+            val matrix90 = Matrix().apply { postRotate(90f) }
+            val rotated90 = Bitmap.createBitmap(workingBitmap, 0, 0, workingBitmap.width, workingBitmap.height, matrix90, false)
+            result = decodeBitmapInternal(rotated90)
+            if (result != null) return@withContext result
+        } catch (_: Throwable) {}
+
+        // 4. Try rotated 270 degrees
+        try {
+            val matrix270 = Matrix().apply { postRotate(270f) }
+            val rotated270 = Bitmap.createBitmap(workingBitmap, 0, 0, workingBitmap.width, workingBitmap.height, matrix270, false)
+            result = decodeBitmapInternal(rotated270)
+            if (result != null) return@withContext result
+        } catch (_: Throwable) {}
+
+        // 5. If scaled, also try original bitmap
+        if (workingBitmap !== bitmap) {
+            result = decodeBitmapInternal(bitmap)
+            if (result != null) return@withContext result
+        }
+
+        null
     }
 
     private fun decodeBitmapInternal(bitmap: Bitmap): ScannedBarcodeResult? {
@@ -112,7 +157,20 @@ object BarcodeScannerHelper {
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
 
         val source = RGBLuminanceSource(width, height, pixels)
-        val reader = createReader()
+
+        // Prioritize 2D formats (QR codes have checksums and prevent 1D false positives)
+        val result2D = tryDecodeWithFormats(source, qrAnd2DFormats)
+        if (result2D != null) return result2D
+
+        // Then try 1D formats
+        return tryDecodeWithFormats(source, oneDFormats)
+    }
+
+    private fun tryDecodeWithFormats(
+        source: RGBLuminanceSource,
+        formats: List<BarcodeFormat>
+    ): ScannedBarcodeResult? {
+        val reader = createReader(formats)
 
         // 1. Try HybridBinarizer (Standard)
         try {
@@ -120,7 +178,7 @@ object BarcodeScannerHelper {
             val zxingResult = reader.decodeWithState(binaryBitmap)
             val format = BarcodeGenerator.mapFromZXingFormat(zxingResult.barcodeFormat)
             return ScannedBarcodeResult(zxingResult.text, format)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             reader.reset()
         }
 
@@ -130,17 +188,17 @@ object BarcodeScannerHelper {
             val zxingResult = reader.decodeWithState(binaryBitmap)
             val format = BarcodeGenerator.mapFromZXingFormat(zxingResult.barcodeFormat)
             return ScannedBarcodeResult(zxingResult.text, format)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             reader.reset()
         }
 
-        // 3. Try Inverted (for white-on-black barcodes)
+        // 3. Try Inverted (for dark mode / inverted codes)
         try {
             val binaryBitmap = BinaryBitmap(HybridBinarizer(source.invert()))
             val zxingResult = reader.decodeWithState(binaryBitmap)
             val format = BarcodeGenerator.mapFromZXingFormat(zxingResult.barcodeFormat)
             return ScannedBarcodeResult(zxingResult.text, format)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             reader.reset()
         }
 

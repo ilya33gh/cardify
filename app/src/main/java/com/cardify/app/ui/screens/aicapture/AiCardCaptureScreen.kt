@@ -1,4 +1,4 @@
-﻿package com.cardify.app.ui.screens.aicapture
+package com.cardify.app.ui.screens.aicapture
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -10,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -51,7 +50,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cardify.app.R
-import com.cardify.app.barcode.BarcodeScannerHelper
 import com.cardify.app.data.local.AiSettingsHelper
 import com.cardify.app.domain.model.AiCardRecognitionResult
 import com.cardify.app.ui.components.rememberHapticHelper
@@ -59,7 +57,6 @@ import com.cardify.app.ui.theme.OnestFamily
 import com.cardify.app.ui.theme.PillShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import java.util.concurrent.Executors
 
 @Composable
 fun AiCardCaptureScreen(
@@ -72,14 +69,24 @@ fun AiCardCaptureScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val hapticHelper = rememberHapticHelper()
     val uiState by viewModel.uiState.collectAsState()
+    val isAnalyzing = uiState.step == AiCaptureStep.ANALYZING
 
     var isCameraActive by remember { mutableStateOf(false) }
     var imageCaptureInstance by remember { mutableStateOf<ImageCapture?>(null) }
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
+    var cameraProviderInstance by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     DisposableEffect(Unit) {
         onDispose {
             isCameraActive = false
+            cameraProviderInstance?.unbindAll()
+        }
+    }
+
+    LaunchedEffect(isAnalyzing) {
+        if (isAnalyzing) {
+            cameraInstance?.cameraControl?.enableTorch(false)
+            cameraProviderInstance?.unbindAll()
         }
     }
 
@@ -123,14 +130,17 @@ fun AiCardCaptureScreen(
             when (event) {
                 is AiCaptureNavigationEvent.OnRecognitionSuccess -> {
                     isCameraActive = false
+                    cameraProviderInstance?.unbindAll()
                     onCardRecognized(event.result, event.barcodeValue, event.barcodeFormat)
                 }
                 is AiCaptureNavigationEvent.OnContinueManual -> {
                     isCameraActive = false
+                    cameraProviderInstance?.unbindAll()
                     onContinueManual(event.barcodeValue, event.barcodeFormat)
                 }
                 is AiCaptureNavigationEvent.OnNavigateBack -> {
                     isCameraActive = false
+                    cameraProviderInstance?.unbindAll()
                     onNavigateBack()
                 }
                 is AiCaptureNavigationEvent.ShowToast -> {
@@ -143,18 +153,18 @@ fun AiCardCaptureScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(if (isAnalyzing) MaterialTheme.colorScheme.background else Color.Black)
     ) {
         if (hasCameraPermission) {
-            if (isCameraActive) {
+            if (isCameraActive && !isAnalyzing) {
                 AndroidView(
                     factory = { ctx ->
                         val previewView = PreviewView(ctx)
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-                        val cameraExecutor = Executors.newSingleThreadExecutor()
 
                         cameraProviderFuture.addListener({
                             val cameraProvider = cameraProviderFuture.get()
+                            cameraProviderInstance = cameraProvider
 
                             val preview = Preview.Builder().build().also {
                                 it.surfaceProvider = previewView.surfaceProvider
@@ -165,18 +175,6 @@ fun AiCardCaptureScreen(
                                 .build()
                             imageCaptureInstance = imageCapture
 
-                            val imageAnalysis = ImageAnalysis.Builder()
-                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                .build()
-
-                            imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
-                                BarcodeScannerHelper.processImageProxyAsync(imageProxy) { result ->
-                                    if (result != null) {
-                                        viewModel.onBarcodeDetected(result)
-                                    }
-                                }
-                            }
-
                             val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
 
                             try {
@@ -185,8 +183,7 @@ fun AiCardCaptureScreen(
                                     lifecycleOwner,
                                     cameraSelector,
                                     preview,
-                                    imageCapture,
-                                    imageAnalysis
+                                    imageCapture
                                 )
                                 cameraInstance = cam
                             } catch (e: Exception) {
@@ -204,11 +201,12 @@ fun AiCardCaptureScreen(
                 }
             }
 
-            // Viewfinder and card frame
-            AiCardViewfinder(
-                step = uiState.step,
-                hasBarcode = uiState.scannedBarcode != null
-            )
+            // Viewfinder and card frame (only while capturing)
+            if (!isAnalyzing) {
+                AiCardViewfinder(
+                    step = uiState.step
+                )
+            }
         } else {
             // Permission screen
             Column(
@@ -264,17 +262,34 @@ fun AiCardCaptureScreen(
             FilledIconButton(
                 onClick = {
                     hapticHelper.performClick()
+                    if (isAnalyzing) {
+                        viewModel.cancelAnalysis()
+                    }
                     onNavigateBack()
                 },
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = 0.5f))
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = if (isAnalyzing) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        Color.Black.copy(alpha = 0.5f)
+                    }
+                )
             ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = if (isAnalyzing) MaterialTheme.colorScheme.onSurface else Color.White
+                )
             }
 
             // Step Indicator Badge
             Surface(
                 shape = PillShape,
-                color = Color.Black.copy(alpha = 0.6f)
+                color = if (isAnalyzing) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    Color.Black.copy(alpha = 0.6f)
+                }
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -297,57 +312,30 @@ fun AiCardCaptureScreen(
                             fontWeight = FontWeight.Bold,
                             fontFamily = OnestFamily
                         ),
-                        color = Color.White
+                        color = if (isAnalyzing) MaterialTheme.colorScheme.onSurface else Color.White
                     )
                 }
             }
 
-            // Flash Toggle
-            FilledIconButton(
-                onClick = {
-                    hapticHelper.performClick()
-                    viewModel.toggleTorch()
-                },
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (uiState.isTorchOn) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.5f)
-                )
-            ) {
-                Icon(
-                    imageVector = if (uiState.isTorchOn) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
-                    contentDescription = stringResource(R.string.torch_action),
-                    tint = Color.White
-                )
-            }
-        }
-
-        // Detected Barcode Indicator (when on Step 2 and detected)
-        uiState.scannedBarcode?.let { barcode ->
-            AnimatedVisibility(
-                visible = uiState.step == AiCaptureStep.BACK,
-                enter = fadeIn() + slideInVertically(),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 64.dp)
-            ) {
-                Surface(
-                    shape = PillShape,
-                    color = Color(0xFF15803D).copy(alpha = 0.9f),
-                    contentColor = Color.White
+            // Flash Toggle (only during camera capture)
+            if (!isAnalyzing) {
+                FilledIconButton(
+                    onClick = {
+                        hapticHelper.performClick()
+                        viewModel.toggleTorch()
+                    },
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (uiState.isTorchOn) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.5f)
+                    )
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.ai_capture_barcode_detected, barcode.format.name),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
+                    Icon(
+                        imageVector = if (uiState.isTorchOn) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
+                        contentDescription = stringResource(R.string.torch_action),
+                        tint = Color.White
+                    )
                 }
+            } else {
+                Spacer(modifier = Modifier.size(48.dp))
             }
         }
 
@@ -514,14 +502,8 @@ fun AiCardCaptureScreen(
 
 @Composable
 private fun AiCardViewfinder(
-    step: AiCaptureStep,
-    hasBarcode: Boolean
+    step: AiCaptureStep
 ) {
-    val borderColor by animateColorAsState(
-        targetValue = if (step == AiCaptureStep.BACK && hasBarcode) Color(0xFF22C55E) else Color.White.copy(alpha = 0.85f),
-        animationSpec = tween(300)
-    )
-
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -537,7 +519,7 @@ private fun AiCardViewfinder(
                     .aspectRatio(1.586f)
                     .border(
                         width = 2.5.dp,
-                        color = borderColor,
+                        color = Color.White.copy(alpha = 0.85f),
                         shape = RoundedCornerShape(18.dp)
                     ),
                 contentAlignment = Alignment.Center
@@ -554,7 +536,7 @@ private fun AiCardViewfinder(
                     Icon(
                         imageVector = Icons.Rounded.QrCodeScanner,
                         contentDescription = null,
-                        tint = if (hasBarcode) Color(0xFF22C55E).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.25f),
+                        tint = Color.White.copy(alpha = 0.25f),
                         modifier = Modifier.size(56.dp)
                     )
                 }
@@ -639,7 +621,7 @@ private fun AiAnalyzingOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.82f)),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -649,7 +631,8 @@ private fun AiAnalyzingOverlay(
             // Glowing pulsing card
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color.Transparent,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth(0.72f)
                     .aspectRatio(1.586f)
@@ -670,8 +653,8 @@ private fun AiAnalyzingOverlay(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
-                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.15f)
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.25f)
                                 )
                             )
                         ),
@@ -681,7 +664,7 @@ private fun AiAnalyzingOverlay(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(48.dp)
                     )
                 }
             }
@@ -694,7 +677,7 @@ private fun AiAnalyzingOverlay(
                     fontWeight = FontWeight.Bold,
                     fontFamily = OnestFamily
                 ),
-                color = Color.White
+                color = MaterialTheme.colorScheme.onBackground
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -702,11 +685,11 @@ private fun AiAnalyzingOverlay(
             Text(
                 text = stringResource(R.string.ai_capture_analyzing_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.75f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             LinearProgressIndicator(
                 modifier = Modifier
@@ -714,7 +697,7 @@ private fun AiAnalyzingOverlay(
                     .height(4.dp)
                     .clip(PillShape),
                 color = MaterialTheme.colorScheme.primary,
-                trackColor = Color.White.copy(alpha = 0.2f)
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -722,7 +705,7 @@ private fun AiAnalyzingOverlay(
             // Model Badge
             Surface(
                 shape = PillShape,
-                color = Color.White.copy(alpha = 0.15f)
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -738,7 +721,7 @@ private fun AiAnalyzingOverlay(
                     Text(
                         text = modelName,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
