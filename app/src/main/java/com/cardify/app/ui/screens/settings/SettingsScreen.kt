@@ -1498,7 +1498,6 @@ fun SettingsScreen(
             currentModel = uiState.aiModel,
             onDismiss = { showAiModelBottomSheet = false },
             onSelectModel = { model ->
-                showAiModelBottomSheet = false
                 viewModel.setAiModel(context, model)
                 viewModel.clearAiTestResult()
             }
@@ -2833,18 +2832,17 @@ private fun AiModelBottomSheet(
     data class ModelItem(
         val id: String,
         val displayName: String,
-        val subtitleRes: Int,
         val icon: androidx.compose.ui.graphics.vector.ImageVector
     )
 
     val models = remember {
         listOf(
-            ModelItem("gemini-2.0-flash", "Gemini 2.0 Flash", R.string.ai_model_2_0_flash_subtitle, Icons.Rounded.Bolt),
-            ModelItem("gemini-2.0-flash-lite", "Gemini 2.0 Flash Lite", R.string.ai_model_2_0_flash_lite_subtitle, Icons.Rounded.Speed),
-            ModelItem("gemini-3.7-flash", "Gemini 3.7 Flash", R.string.ai_model_3_7_flash_subtitle, Icons.Rounded.AutoAwesome),
-            ModelItem("gemini-3.8-flash", "Gemini 3.8 Flash", R.string.ai_model_3_8_flash_subtitle, Icons.Rounded.AutoAwesome),
-            ModelItem("gemini-1.5-flash", "Gemini 1.5 Flash", R.string.ai_model_1_5_flash_subtitle, Icons.Rounded.Bolt),
-            ModelItem("gemini-1.5-pro", "Gemini 1.5 Pro", R.string.ai_model_1_5_pro_subtitle, Icons.Rounded.Psychology)
+            ModelItem("gemini-2.0-flash", "Gemini 2.0 Flash", Icons.Rounded.Bolt),
+            ModelItem("gemini-2.0-flash-lite", "Gemini 2.0 Flash Lite", Icons.Rounded.Speed),
+            ModelItem("gemini-3.7-flash", "Gemini 3.7 Flash", Icons.Rounded.AutoAwesome),
+            ModelItem("gemini-3.8-flash", "Gemini 3.8 Flash", Icons.Rounded.AutoAwesome),
+            ModelItem("gemini-1.5-flash", "Gemini 1.5 Flash", Icons.Rounded.Bolt),
+            ModelItem("gemini-1.5-pro", "Gemini 1.5 Pro", Icons.Rounded.Psychology)
         )
     }
 
@@ -2916,22 +2914,16 @@ private fun AiModelBottomSheet(
                                 }
                             }
                             Spacer(modifier = Modifier.width(16.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.displayName,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = OnestFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
-                                    )
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = stringResource(item.subtitleRes),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = item.displayName,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = OnestFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
                             if (isSelected) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,

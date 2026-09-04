@@ -1,0 +1,257 @@
+﻿package com.cardify.app.data.ai
+
+import android.graphics.Bitmap
+import com.cardify.app.data.local.AiSettingsHelper
+import com.cardify.app.domain.model.AiCardRecognitionResult
+import com.cardify.app.domain.model.CardColorPalette
+import com.cardify.app.domain.repository.AiCardRecognitionService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+
+class GeminiCardRecognitionClient : AiCardRecognitionService {
+
+    override suspend fun recognizeCard(
+        frontImage: Bitmap,
+        backImage: Bitmap?,
+        existingCategories: List<String>
+    ): Result<AiCardRecognitionResult> = withContext(Dispatchers.IO) {
+        val frontJpeg = AiImageUtils.compressBitmapToJpeg(frontImage)
+        val backJpeg = backImage?.let { AiImageUtils.compressBitmapToJpeg(it) }
+        recognizeCardFromBytes(frontJpeg, backJpeg, existingCategories)
+    }
+
+    override suspend fun recognizeCardFromBytes(
+        frontJpegBytes: ByteArray,
+        backJpegBytes: ByteArray?,
+        existingCategories: List<String>
+    ): Result<AiCardRecognitionResult> = withContext(Dispatchers.IO) {
+        val apiKey = AiSettingsHelper.apiKey.value.trim()
+        if (apiKey.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("API key is not set. Please configure it in Settings."))
+        }
+
+        val model = AiSettingsHelper.selectedModel.value.ifBlank { AiSettingsHelper.DEFAULT_GEMINI_MODEL }
+
+        val optimizedFront = AiImageUtils.optimizeJpegBytes(frontJpegBytes)
+        val optimizedBack = backJpegBytes?.let { AiImageUtils.optimizeJpegBytes(it) }
+
+        val prompt = buildRecognitionPrompt(existingCategories)
+
+        var connection: HttpURLConnection? = null
+        try {
+            val urlString = "https://generativelanguage.googleapis.com/v1beta/models/="
+            val url = URL(urlString)
+            connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 30000
+                readTimeout = 30000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                setRequestProperty("Accept", "application/json")
+            }
+
+            // Build JSON Request Body
+            val requestJson = JSONObject()
+            val contentsArray = JSONArray()
+            val contentObj = JSONObject()
+            val partsArray = JSONArray()
+
+            // 1. Text Prompt
+            val textPart = JSONObject().apply {
+                put("text", prompt)
+            }
+            partsArray.put(textPart)
+
+            // 2. Front Image
+            val frontImagePart = JSONObject().apply {
+                val inlineData = JSONObject().apply {
+                    put("mimeType", "image/jpeg")
+                    put("data", AiImageUtils.toBase64(optimizedFront))
+                }
+                put("inlineData", inlineData)
+            }
+            partsArray.put(frontImagePart)
+
+            // 3. Back Image (Optional)
+            if (optimizedBack != null && optimizedBack.isNotEmpty()) {
+                val backImagePart = JSONObject().apply {
+                    val inlineData = JSONObject().apply {
+                        put("mimeType", "image/jpeg")
+                        put("data", AiImageUtils.toBase64(optimizedBack))
+                    }
+                    put("inlineData", inlineData)
+                }
+                partsArray.put(backImagePart)
+            }
+
+            contentObj.put("parts", partsArray)
+            contentsArray.put(contentObj)
+            requestJson.put("contents", contentsArray)
+
+            // Generation config requesting structured JSON
+            val generationConfig = JSONObject().apply {
+                put("temperature", 0.1)
+                put("responseMimeType", "application/json")
+            }
+            requestJson.put("generationConfig", generationConfig)
+
+            // Send payload
+            OutputStreamWriter(connection.outputStream, "UTF-8").use { writer ->
+                writer.write(requestJson.toString())
+                writer.flush()
+            }
+
+            val responseCode = connection.responseCode
+            if (responseCode == HttpURLConnection.HTTP_OK) {
+                val reader = BufferedReader(InputStreamReader(connection.inputStream, "UTF-8"))
+                val responseString = reader.use { it.readText() }
+                parseGeminiResponse(responseString)
+            } else {
+                val errorStream = connection.errorStream
+                val errorResponse = errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                val errorMessage = try {
+                    val errorJson = JSONObject(errorResponse)
+                    errorJson.optJSONObject("error")?.optString("message") ?: "HTTP "
+                } catch (_: Throwable) {
+                    "HTTP "
+                }
+                Result.failure(Exception(formatUserFriendlyError(responseCode, errorMessage)))
+            }
+        } catch (e: java.net.UnknownHostException) {
+            Result.failure(Exception("Нет подключения к интернету"))
+        } catch (e: java.net.SocketTimeoutException) {
+            Result.failure(Exception("Время ожидания ответа от Gemini истекло"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun buildRecognitionPrompt(existingCategories: List<String>): String {
+        val categoryContext = if (existingCategories.isNotEmpty()) {
+            "User's existing categories (prioritize choosing one of these if appropriate): []."
+        } else {
+            "Standard categories (choose the most suitable in Russian or English): [Продукты, Одежда и обувь, Здоровье и аптеки, Косметика и парфюмерия, Кафе и рестораны, Электроника, Дом и ремонт, Спорт, АЗС, Детские товары, Развлечения, Услуги, Транспорт]."
+        }
+
+        val supportedColors = CardColorPalette.options.joinToString(", ") { it.id }
+
+        return """
+You are an expert system specialized in recognizing loyalty cards, discount cards, membership cards, and store bonus cards from photos.
+Analyze the provided photo(s) of the card (front and optional back side).
+Extract the following information in strictly valid JSON format:
+
+{
+  "title": "Official name of the store, supermarket, retail brand, or company (e.g. 'Пятёрочка', 'Магнит', 'Лента', 'Перекрёсток', 'ВкусВилл', 'Золотое Яблоко', 'Спортмастер', 'Леруа Мерлен', 'IKEA', 'Nike', 'Sephora', 'Starbucks')",
+  "categoryName": "The most appropriate category name for this business. ",
+  "colorHex": "The dominant brand/card color identifier chosen from this palette: [], or a hex color string like '#E53935' representing the brand's primary color.",
+  "cardNumber": "Card number or account identifier printed on the card as visible text (e.g. '7789 0123 4567'), or null. (Do not guess barcodes)",
+  "notes": "Card type, loyalty tier, or program name (e.g. 'Выручай-карта', 'Клубная карта', 'Карта №1', 'Gold', 'Бонусная программа'), or null"
+}
+
+Output strictly valid JSON with these fields.
+""".trimIndent()
+    }
+
+    private fun parseGeminiResponse(responseString: String): Result<AiCardRecognitionResult> {
+        return try {
+            val rootJson = JSONObject(responseString)
+            val candidates = rootJson.optJSONArray("candidates")
+            if (candidates == null || candidates.length() == 0) {
+                return Result.failure(Exception("Gemini не вернул вариантов ответа"))
+            }
+
+            val firstCandidate = candidates.getJSONObject(0)
+            val content = firstCandidate.optJSONObject("content")
+            val parts = content?.optJSONArray("parts")
+            val rawText = parts?.optJSONObject(0)?.optString("text") ?: ""
+
+            val cleanedJsonText = cleanJsonString(rawText)
+            if (cleanedJsonText.isBlank()) {
+                return Result.failure(Exception("Пустой ответ от модели"))
+            }
+
+            val resultJson = JSONObject(cleanedJsonText)
+            val title = resultJson.optString("title").cleanValue()
+            val categoryName = resultJson.optString("categoryName").cleanValue()
+            val rawColor = resultJson.optString("colorHex").cleanValue()
+            val cardNumber = resultJson.optString("cardNumber").cleanValue()
+            val notes = resultJson.optString("notes").cleanValue()
+
+            // Normalize color to CardColorPalette option
+            val normalizedColor = normalizeColor(rawColor)
+
+            Result.success(
+                AiCardRecognitionResult(
+                    title = title,
+                    categoryName = categoryName,
+                    colorHex = normalizedColor,
+                    cardNumber = cardNumber,
+                    notes = notes,
+                    rawJson = cleanedJsonText
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(Exception("Ошибка обработки ответа ИИ: "))
+        }
+    }
+
+    private fun cleanJsonString(text: String): String {
+        var clean = text.trim()
+        if (clean.startsWith("`json")) {
+            clean = clean.removePrefix("`json").trim()
+        } else if (clean.startsWith("`")) {
+            clean = clean.removePrefix("`").trim()
+        }
+        if (clean.endsWith("`")) {
+            clean = clean.removeSuffix("`").trim()
+        }
+        return clean.trim()
+    }
+
+    private fun String?.cleanValue(): String? {
+        if (this == null) return null
+        val trimmed = this.trim()
+        if (trimmed.isEmpty() || trimmed.equals("null", ignoreCase = true) || trimmed == "undefined") {
+            return null
+        }
+        return trimmed
+    }
+
+    private fun normalizeColor(rawColor: String?): String {
+        if (rawColor.isNullOrBlank()) return "blue"
+
+        // Check if directly one of the palette IDs
+        val matchedOption = CardColorPalette.findOption(rawColor)
+        if (matchedOption != null) {
+            return matchedOption.id
+        }
+
+        // Try parsing hex or mapping closest color
+        return try {
+            val parsedColor = CardColorPalette.parseColorSafe(rawColor)
+            val closest = CardColorPalette.findClosestOption(parsedColor)
+            closest.id
+        } catch (_: Exception) {
+            "blue"
+        }
+    }
+
+    private fun formatUserFriendlyError(code: Int, rawMessage: String): String {
+        return when (code) {
+            400 -> "Неверный API-ключ или параметры запроса ()"
+            403 -> "Доступ запрещен. Проверьте права API-ключа в Google AI Studio"
+            429 -> "Превышен лимит запросов к Gemini API. Повторите через минуту"
+            500, 503 -> "Сервер Gemini временно перегружен ()"
+            else -> "Ошибка сервера (): "
+        }
+    }
+}
