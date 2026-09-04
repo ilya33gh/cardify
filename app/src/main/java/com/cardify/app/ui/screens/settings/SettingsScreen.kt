@@ -580,16 +580,17 @@ fun SettingsScreen(
                 }
             }
 
-            // AI & Smart Autofill Section
-            item(key = "ai_section", contentType = "surface_blocks") {
-                Column {
-                    Text(
-                        text = stringResource(R.string.ai_section_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 14.dp, bottom = 4.dp)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
+            // AI & Smart Autofill Section (Available only in Google distribution)
+            if (AiSettingsHelper.isAiSupported) {
+                item(key = "ai_section", contentType = "surface_blocks") {
+                    Column {
+                        Text(
+                            text = stringResource(R.string.ai_section_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 14.dp, bottom = 4.dp)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
 
                     val aiMainBottomCorner by animateDpAsState(
                         targetValue = if (uiState.isAiEnabled) 6.dp else 24.dp,
@@ -992,8 +993,9 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
 
-            // 4. Backup and Restore Section
+        // 4. Backup and Restore Section
             item(key = "backup_section", contentType = "surface_blocks") {
                 Column {
                     Text(

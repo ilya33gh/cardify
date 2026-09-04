@@ -1,6 +1,7 @@
 package com.cardify.app.data.local
 
 import android.content.Context
+import com.cardify.app.data.ai.AiFlavorConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,10 +13,10 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 
-enum class AiProvider(val id: String, val isAvailable: Boolean) {
-    GEMINI("gemini", true),
-    OPENAI("openai", false),
-    OPENROUTER("openrouter", false);
+enum class AiProvider(val id: String) {
+    GEMINI("gemini"),
+    OPENAI("openai"),
+    OPENROUTER("openrouter");
 
     companion object {
         fun fromId(id: String): AiProvider = entries.find { it.id == id } ?: GEMINI
@@ -23,6 +24,8 @@ enum class AiProvider(val id: String, val isAvailable: Boolean) {
 }
 
 object AiSettingsHelper {
+    val isAiSupported: Boolean
+        get() = AiFlavorConfig.IS_AI_SUPPORTED
     private const val PREFS_NAME = "cardify_ai_prefs"
     private const val KEY_AI_ENABLED = "ai_enabled"
     private const val KEY_AI_PROVIDER = "ai_provider"
@@ -62,6 +65,10 @@ object AiSettingsHelper {
     val selectedModel: StateFlow<String> = _selectedModel.asStateFlow()
 
     fun init(context: Context) {
+        if (!isAiSupported) {
+            _isAiEnabled.value = false
+            return
+        }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _isAiEnabled.value = prefs.getBoolean(KEY_AI_ENABLED, false)
         val providerId = prefs.getString(KEY_AI_PROVIDER, AiProvider.GEMINI.id) ?: AiProvider.GEMINI.id
@@ -71,6 +78,7 @@ object AiSettingsHelper {
     }
 
     fun setAiEnabled(context: Context, enabled: Boolean) {
+        if (!isAiSupported) return
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_AI_ENABLED, enabled).apply()
         _isAiEnabled.value = enabled
@@ -99,6 +107,9 @@ object AiSettingsHelper {
      * Test connection to verify Gemini API key validity and model accessibility
      */
     suspend fun testGeminiConnection(key: String, model: String): Result<String> = withContext(Dispatchers.IO) {
+        if (!isAiSupported) {
+            return@withContext Result.failure(IllegalStateException("AI is disabled in this build flavor"))
+        }
         val cleanKey = key.trim()
         if (cleanKey.isBlank()) {
             return@withContext Result.failure(IllegalArgumentException("API key is empty"))

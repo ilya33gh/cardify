@@ -66,10 +66,23 @@ android {
         buildConfig = true
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("google") {
+            dimension = "distribution"
+            buildConfigField("Boolean", "AI_ENABLED", "true")
+        }
+        create("fdroid") {
+            dimension = "distribution"
+            buildConfigField("Boolean", "AI_ENABLED", "false")
+        }
+    }
+
     applicationVariants.all {
         outputs.all {
             val output = this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl
-            output?.outputFileName = "cardify-v${versionName}-${buildType.name}.apk"
+            val flavor = flavorName.takeIf { !it.isNullOrBlank() }?.let { "-$it" } ?: ""
+            output?.outputFileName = "cardify-v${versionName}${flavor}-${buildType.name}.apk"
         }
     }
 }

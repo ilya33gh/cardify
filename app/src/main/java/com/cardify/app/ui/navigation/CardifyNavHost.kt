@@ -67,7 +67,13 @@ fun CardifyNavHost(
 
     val onNavigateToScanner = remember(navController) { { navController.navigateDebounced(NavRoute.Scanner.route) } }
     val onNavigateToAddCard = remember(navController) { { navController.navigateDebounced(NavRoute.AddCard.createRoute()) } }
-    val onNavigateToAiCapture = remember(navController) { { navController.navigateDebounced(NavRoute.AiCapture.route) } }
+    val onNavigateToAiCapture = remember(navController) {
+        if (com.cardify.app.data.local.AiSettingsHelper.isAiSupported) {
+            { navController.navigateDebounced(NavRoute.AiCapture.route) }
+        } else {
+            null
+        }
+    }
     val onNavigateToEditCard = remember(navController) { { cardId: Long -> navController.navigateDebounced(NavRoute.EditCard.createRoute(cardId)) } }
     val onNavigateToSettings = remember(navController) { { navController.navigateDebounced(NavRoute.Settings.route) } }
     val onPopBack: () -> Unit = remember(navController) { { navController.popBackStack(); Unit } }
@@ -137,38 +143,40 @@ fun CardifyNavHost(
                 )
             }
 
-            composable(NavRoute.AiCapture.route) {
-                val aiCaptureViewModel: AiCardCaptureViewModel = viewModel(
-                    factory = AiCardCaptureViewModel.Factory(categoryRepository)
-                )
-                AiCardCaptureScreen(
-                    viewModel = aiCaptureViewModel,
-                    onNavigateBack = onPopBack,
-                    onCardRecognized = { result, barcodeValue, barcodeFormat ->
-                        navController.navigate(
-                            NavRoute.AddCard.createRoute(
-                                barcodeValue = barcodeValue,
-                                formatName = barcodeFormat,
-                                title = result.title,
-                                colorHex = result.colorHex,
-                                notes = result.notes,
-                                categoryName = result.categoryName
-                            )
-                        ) {
-                            popUpTo(NavRoute.AiCapture.route) { inclusive = true }
+            if (com.cardify.app.data.local.AiSettingsHelper.isAiSupported) {
+                composable(NavRoute.AiCapture.route) {
+                    val aiCaptureViewModel: AiCardCaptureViewModel = viewModel(
+                        factory = AiCardCaptureViewModel.Factory(categoryRepository)
+                    )
+                    AiCardCaptureScreen(
+                        viewModel = aiCaptureViewModel,
+                        onNavigateBack = onPopBack,
+                        onCardRecognized = { result, barcodeValue, barcodeFormat ->
+                            navController.navigate(
+                                NavRoute.AddCard.createRoute(
+                                    barcodeValue = barcodeValue,
+                                    formatName = barcodeFormat,
+                                    title = result.title,
+                                    colorHex = result.colorHex,
+                                    notes = result.notes,
+                                    categoryName = result.categoryName
+                                )
+                            ) {
+                                popUpTo(NavRoute.AiCapture.route) { inclusive = true }
+                            }
+                        },
+                        onContinueManual = { barcodeValue, barcodeFormat ->
+                            navController.navigate(
+                                NavRoute.AddCard.createRoute(
+                                    barcodeValue = barcodeValue,
+                                    formatName = barcodeFormat
+                                )
+                            ) {
+                                popUpTo(NavRoute.AiCapture.route) { inclusive = true }
+                            }
                         }
-                    },
-                    onContinueManual = { barcodeValue, barcodeFormat ->
-                        navController.navigate(
-                            NavRoute.AddCard.createRoute(
-                                barcodeValue = barcodeValue,
-                                formatName = barcodeFormat
-                            )
-                        ) {
-                            popUpTo(NavRoute.AiCapture.route) { inclusive = true }
-                        }
-                    }
-                )
+                    )
+                }
             }
 
             composable(
