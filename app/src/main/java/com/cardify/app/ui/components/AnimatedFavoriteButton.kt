@@ -29,7 +29,7 @@ import com.cardify.app.ui.theme.SquircleShape
 import kotlinx.coroutines.launch
 
 val ExpressivePink = Color(0xFFEC407A)
-val ExpressiveLightPink = Color(0xFFFFD8E4)
+val ExpressiveLightPink = Color(0xFFF4A8C2)
 
 /**
  * Expressive Squircle Pink Favorite Button with Synchronized Double Heartbeat Animation & Haptics.

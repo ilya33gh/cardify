@@ -207,123 +207,12 @@ fun WalletScreen(
 
     val windowSizeInfo = MaterialThemeAdaptive
     val density = LocalDensity.current
-    val maxCollapseDp = if (windowSizeInfo.heightType == WindowType.COMPACT || windowSizeInfo.isLandscape) 60.dp else 92.dp
-    val maxCollapsePx = with(density) { maxCollapseDp.toPx() }
-
-    var headerCollapseOffsetPx by remember(maxCollapsePx) { mutableFloatStateOf(-maxCollapsePx) }
-    val settleAnim = remember { Animatable(-maxCollapsePx) }
-
-    val expandFraction by remember {
-        derivedStateOf {
-            if (maxCollapsePx > 0f) {
-                (1f - (-headerCollapseOffsetPx / maxCollapsePx)).coerceIn(0f, 1f)
-            } else 0f
-        }
-    }
-
-    val nestedScrollConnection = remember(maxCollapsePx) {
-        object : NestedScrollConnection {
-            // 1:1 Instantaneous Zero-Allocation Finger Tracking on Scroll (True 120 FPS)
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                if (delta < 0f && headerCollapseOffsetPx > -maxCollapsePx) {
-                    val prev = headerCollapseOffsetPx
-                    headerCollapseOffsetPx = (headerCollapseOffsetPx + delta).coerceIn(-maxCollapsePx, 0f)
-                    return Offset(0f, headerCollapseOffsetPx - prev)
-                }
-                return Offset.Zero
-            }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                val delta = available.y
-                if (delta > 0f && headerCollapseOffsetPx < 0f) {
-                    val prev = headerCollapseOffsetPx
-                    headerCollapseOffsetPx = (headerCollapseOffsetPx + delta).coerceIn(-maxCollapsePx, 0f)
-                    return Offset(0f, headerCollapseOffsetPx - prev)
-                }
-                return Offset.Zero
-            }
-
-            // Smooth 120 FPS Momentum Deceleration & Spring Settle (Standard Android fling)
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                val vy = available.y
-                if (vy < -150f && headerCollapseOffsetPx > -maxCollapsePx) {
-                    coroutineScope.launch {
-                        settleAnim.snapTo(headerCollapseOffsetPx)
-                        settleAnim.animateTo(
-                            targetValue = -maxCollapsePx,
-                            animationSpec = spring(
-                                dampingRatio = 0.9f,
-                                stiffness = 420f
-                            )
-                        ) {
-                            headerCollapseOffsetPx = value
-                        }
-                    }
-                }
-                return super.onPreFling(available)
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                val vy = available.y
-                if (vy > 150f && headerCollapseOffsetPx < 0f) {
-                    coroutineScope.launch {
-                        settleAnim.snapTo(headerCollapseOffsetPx)
-                        settleAnim.animateTo(
-                            targetValue = 0f,
-                            animationSpec = spring(
-                                dampingRatio = 0.9f,
-                                stiffness = 420f
-                            )
-                        ) {
-                            headerCollapseOffsetPx = value
-                        }
-                    }
-                } else if (headerCollapseOffsetPx < 0f && headerCollapseOffsetPx > -maxCollapsePx) {
-                    val target = if (headerCollapseOffsetPx > -maxCollapsePx * 0.5f) 0f else -maxCollapsePx
-                    coroutineScope.launch {
-                        settleAnim.snapTo(headerCollapseOffsetPx)
-                        settleAnim.animateTo(
-                            targetValue = target,
-                            animationSpec = spring(
-                                dampingRatio = 0.9f,
-                                stiffness = 420f
-                            )
-                        ) {
-                            headerCollapseOffsetPx = value
-                        }
-                    }
-                }
-                return super.onPostFling(consumed, available)
-            }
-        }
-    }
 
     val selectionDimAlpha by animateFloatAsState(
         targetValue = if (isSelectionMode) 0.35f else 1f,
         animationSpec = tween(250, easing = FastOutSlowInEasing),
         label = "selectionDimAlpha"
     )
-
-    // Auto-collapse top "cardify" banner smoothly when entering selection mode
-    LaunchedEffect(isSelectionMode) {
-        if (isSelectionMode && headerCollapseOffsetPx > -maxCollapsePx) {
-            settleAnim.snapTo(headerCollapseOffsetPx)
-            settleAnim.animateTo(
-                targetValue = -maxCollapsePx,
-                animationSpec = spring(
-                    dampingRatio = 0.9f,
-                    stiffness = 420f
-                )
-            ) {
-                headerCollapseOffsetPx = value
-            }
-        }
-    }
 
     val onCardTap: (LoyaltyCard) -> Unit = { card ->
         if (isSelectionMode) {
@@ -356,20 +245,7 @@ fun WalletScreen(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             topBar = {
                 val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                val topBarHeight = 56.dp + (maxCollapseDp * expandFraction) + statusBarHeight
-
-                val logoInteractionSource = remember { MutableInteractionSource() }
-                val isLogoPressed by logoInteractionSource.collectIsPressedAsState()
-                val logoPressScale by animateFloatAsState(
-                    targetValue = if (isLogoPressed) 0.92f else 1.0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    ),
-                    label = "logoPressScale"
-                )
-
-                val brandTravelDistancePx = with(density) { (50.dp + ((maxCollapseDp - 46.dp) / 2)).toPx() }
+                val topBarHeight = 56.dp + statusBarHeight
 
                 Surface(
                     modifier = Modifier
@@ -386,38 +262,12 @@ fun WalletScreen(
                             .padding(top = statusBarHeight)
                             .padding(horizontal = windowSizeInfo.horizontalPadding)
                     ) {
-                        // Single Unified Morphing Logo + "cardify" Title (Centered between search and chips in expanded state)
+                        // Static Logo + "cardify" Title
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier
-                                .padding(top = 6.dp)
-                                .graphicsLayer {
-                                    val currentScale = (1f + (0.45f * expandFraction)) * logoPressScale
-                                    scaleX = currentScale
-                                    scaleY = currentScale
-                                    transformOrigin = TransformOrigin(0f, 0.5f)
-                                    translationY = expandFraction * brandTravelDistancePx
-                                }
-                                .clickable(
-                                    interactionSource = logoInteractionSource,
-                                    indication = null
-                                ) {
-                                    triggerHaptic()
-                                    coroutineScope.launch {
-                                        settleAnim.snapTo(headerCollapseOffsetPx)
-                                        val target = if (expandFraction < 0.5f) 0f else -maxCollapsePx
-                                        settleAnim.animateTo(
-                                            targetValue = target,
-                                            animationSpec = spring(
-                                                dampingRatio = 0.88f,
-                                                stiffness = 380f
-                                            )
-                                        ) {
-                                            headerCollapseOffsetPx = value
-                                        }
-                                    }
-                                }
+                                .align(Alignment.CenterStart)
                                 .padding(vertical = 4.dp)
                         ) {
                             Surface(
@@ -454,8 +304,7 @@ fun WalletScreen(
                         // Top-Right Action Button (Settings)
                         Row(
                             modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 6.dp),
+                                .align(Alignment.CenterEnd),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -510,14 +359,12 @@ fun WalletScreen(
                         },
                         onClose = {
                             currentNavTab = 0
-                        },
-                        nestedScrollConnection = nestedScrollConnection
+                        }
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .nestedScroll(nestedScrollConnection)
                             .background(MaterialTheme.colorScheme.surfaceContainer)
                     ) {
                         Column(
