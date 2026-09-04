@@ -1438,6 +1438,7 @@ fun getCategoryIcon(iconName: String): ImageVector {
 fun M3ExpressiveSpeedDialFab(
     onScanClick: () -> Unit,
     onManualClick: () -> Unit,
+    onAiClick: (() -> Unit)? = null,
     isVisible: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -1517,6 +1518,44 @@ fun M3ExpressiveSpeedDialFab(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // Item 0: AI Smart Scanner Pill (Highlighted with Monet tertiaryContainer)
+                        if (onAiClick != null) {
+                            Surface(
+                                onClick = {
+                                    hapticHelper.performClick()
+                                    isExpanded = false
+                                    onAiClick()
+                                },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                tonalElevation = 6.dp,
+                                shadowElevation = 8.dp
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.ai_fab_action),
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = OnestFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                }
+                            }
+                        }
+
                         // Item 1: Manual Action Pill
                         Surface(
                             onClick = {

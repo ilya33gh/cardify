@@ -199,6 +199,7 @@
     <string name="ai_test_connection_error">Ошибка проверки: %s</string>
     <string name="ai_privacy_note">Фотографии карт отправляются в Google Gemini только при использовании функции автозаполнения. Штрихкод распознаётся локально.</string>
     <string name="ai_autofill_fab_label">Автозаполнение</string>
+    <string name="ai_fab_action">ИИ-сканер</string>
     <string name="ai_provider_gemini">Google Gemini</string>
     <string name="ai_provider_openai">OpenAI</string>
     <string name="ai_provider_openrouter">OpenRouter</string>

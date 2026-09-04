@@ -67,6 +67,7 @@ fun CardifyNavHost(
 
     val onNavigateToScanner = remember(navController) { { navController.navigateDebounced(NavRoute.Scanner.route) } }
     val onNavigateToAddCard = remember(navController) { { navController.navigateDebounced(NavRoute.AddCard.createRoute()) } }
+    val onNavigateToAiCapture = remember(navController) { { navController.navigateDebounced(NavRoute.AiCapture.route) } }
     val onNavigateToEditCard = remember(navController) { { cardId: Long -> navController.navigateDebounced(NavRoute.EditCard.createRoute(cardId)) } }
     val onNavigateToSettings = remember(navController) { { navController.navigateDebounced(NavRoute.Settings.route) } }
     val onPopBack: () -> Unit = remember(navController) { { navController.popBackStack(); Unit } }
@@ -87,6 +88,7 @@ fun CardifyNavHost(
             backupRepository = backupRepository,
             onNavigateToScanner = onNavigateToScanner,
             onNavigateToAddCard = onNavigateToAddCard,
+            onNavigateToAiCapture = onNavigateToAiCapture,
             onNavigateToEditCard = onNavigateToEditCard,
             onNavigateToSettings = onNavigateToSettings,
             modifier = Modifier.fillMaxSize()

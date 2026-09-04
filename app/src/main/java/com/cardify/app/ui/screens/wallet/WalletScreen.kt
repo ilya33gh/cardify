@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import com.cardify.app.data.local.AiSettingsHelper
 import com.cardify.app.ui.theme.GoogleSansFlexSlantedCount
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -101,11 +102,13 @@ fun WalletScreen(
     backupRepository: com.cardify.app.data.repository.BackupRepository? = null,
     onNavigateToScanner: () -> Unit,
     onNavigateToAddCard: () -> Unit,
+    onNavigateToAiCapture: (() -> Unit)? = null,
     onNavigateToEditCard: (Long) -> Unit,
     onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isAiEnabled by AiSettingsHelper.isAiEnabled.collectAsState()
     var currentNavTab by rememberSaveable { mutableIntStateOf(0) }
 
     var showSortBottomSheet by remember { mutableStateOf(false) }
@@ -894,6 +897,7 @@ fun WalletScreen(
             M3ExpressiveSpeedDialFab(
                 onScanClick = onNavigateToScanner,
                 onManualClick = onNavigateToAddCard,
+                onAiClick = if (isAiEnabled) onNavigateToAiCapture else null,
                 isVisible = !isSelectionMode,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
