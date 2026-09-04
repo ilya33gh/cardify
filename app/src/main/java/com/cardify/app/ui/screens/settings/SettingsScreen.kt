@@ -752,39 +752,50 @@ fun SettingsScreen(
                     // Connected Category Rows with 2.dp inner seams and Drag & Drop Reordering with Edge Auto-Scroll
                     val density = LocalDensity.current
                     val itemHeightPx = with(density) { 72.dp.toPx() }
+                    val seamPx = with(density) { 2.dp.toPx() }
+                    val slotHeight = itemHeightPx + seamPx
+
                     var localCategories by remember(uiState.categories) { mutableStateOf(uiState.categories) }
-                    var draggingIndex by remember { mutableStateOf<Int?>(null) }
-                    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+                    var draggingCategoryId by remember { mutableStateOf<Long?>(null) }
+                    var dragStartCategoryIndex by remember { mutableIntStateOf(-1) }
+                    var currentTargetIndex by remember { mutableIntStateOf(-1) }
+                    var totalDragDistanceY by remember { mutableFloatStateOf(0f) }
                     var autoScrollSpeed by remember { mutableFloatStateOf(0f) }
 
                     val configuration = LocalConfiguration.current
-                    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
+                    val screenHeightDp = configuration.screenHeightDp.dp
+                    val screenHeightPx = with(density) { screenHeightDp.toPx() }
                     val topScrollThreshold = with(density) { (statusBarHeight + 120.dp).toPx() }
                     val bottomScrollThreshold = screenHeightPx - with(density) { 90.dp.toPx() }
 
                     LaunchedEffect(uiState.categories) {
-                        if (draggingIndex == null) {
+                        if (draggingCategoryId == null) {
                             localCategories = uiState.categories
                         }
                     }
 
                     // Auto-scroll loop while dragging category near screen boundaries
-                    LaunchedEffect(draggingIndex, autoScrollSpeed) {
-                        if (draggingIndex != null && autoScrollSpeed != 0f) {
+                    LaunchedEffect(draggingCategoryId, autoScrollSpeed) {
+                        if (draggingCategoryId != null && autoScrollSpeed != 0f) {
+                            val maxIndex = localCategories.size - 1
                             while (isActive) {
                                 lazyListState.scrollBy(autoScrollSpeed)
-                                dragOffsetY += autoScrollSpeed
-                                val cur = draggingIndex ?: break
-                                val steps = (dragOffsetY / itemHeightPx).roundToInt()
-                                val target = (cur + steps).coerceIn(0, localCategories.size - 1)
-                                if (target != cur) {
-                                    val mutable = localCategories.toMutableList()
-                                    val item = mutable.removeAt(cur)
-                                    mutable.add(target, item)
-                                    localCategories = mutable
-                                    draggingIndex = target
-                                    dragOffsetY -= (target - cur) * itemHeightPx
-                                    hapticHelper.performTick()
+                                totalDragDistanceY += autoScrollSpeed
+
+                                // Hysteresis update during auto-scroll
+                                if (currentTargetIndex < maxIndex) {
+                                    val downThreshold = (currentTargetIndex - dragStartCategoryIndex + 0.55f) * slotHeight
+                                    if (totalDragDistanceY > downThreshold) {
+                                        currentTargetIndex++
+                                        hapticHelper.performTick()
+                                    }
+                                }
+                                if (currentTargetIndex > 0) {
+                                    val upThreshold = (currentTargetIndex - dragStartCategoryIndex - 0.55f) * slotHeight
+                                    if (totalDragDistanceY < upThreshold) {
+                                        currentTargetIndex--
+                                        hapticHelper.performTick()
+                                    }
                                 }
                                 delay(16)
                             }
@@ -797,7 +808,29 @@ fun SettingsScreen(
                             val itemShape = remember(index, categoriesCount) {
                                 getM3GroupedItemShape(index = index, totalCount = categoriesCount)
                             }
-                            val isDragging = (draggingIndex == index)
+                            val isThisDragging = (draggingCategoryId == category.id)
+                            val isAnyDragging = (draggingCategoryId != null)
+
+                            // Smooth glide shift for non-dragging items
+                            val targetShiftY = when {
+                                isThisDragging -> 0f
+                                dragStartCategoryIndex == -1 || currentTargetIndex == -1 -> 0f
+                                dragStartCategoryIndex < currentTargetIndex -> {
+                                    if (index in (dragStartCategoryIndex + 1)..currentTargetIndex) -slotHeight else 0f
+                                }
+                                dragStartCategoryIndex > currentTargetIndex -> {
+                                    if (index in currentTargetIndex until dragStartCategoryIndex) slotHeight else 0f
+                                }
+                                else -> 0f
+                            }
+
+                            val animatedShiftY by animateFloatAsState(
+                                targetValue = targetShiftY,
+                                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                                label = "catShift_${category.id}"
+                            )
+
+                            val effectiveOffsetY = if (isThisDragging) totalDragDistanceY else animatedShiftY
 
                             key(category.id) {
                                 M3SwipeableCategoryRow(
@@ -805,28 +838,39 @@ fun SettingsScreen(
                                     index = index,
                                     totalCount = categoriesCount,
                                     isRevealed = (revealedCategoryId == category.id),
-                                    isDragging = isDragging,
-                                    dragOffsetY = if (isDragging) dragOffsetY else 0f,
+                                    isDragging = isThisDragging,
+                                    isAnyDragging = isAnyDragging,
+                                    dragOffsetY = effectiveOffsetY,
                                     onStartDrag = {
-                                        revealedCategoryId = null
-                                        draggingIndex = index
-                                        dragOffsetY = 0f
-                                        autoScrollSpeed = 0f
-                                        hapticHelper.performHeavyClick()
+                                        val curIdx = localCategories.indexOfFirst { it.id == category.id }
+                                        if (curIdx != -1) {
+                                            revealedCategoryId = null
+                                            draggingCategoryId = category.id
+                                            dragStartCategoryIndex = curIdx
+                                            currentTargetIndex = curIdx
+                                            totalDragDistanceY = 0f
+                                            autoScrollSpeed = 0f
+                                            hapticHelper.performHeavyClick()
+                                        }
                                     },
                                     onDrag = { deltaY, pointerWindowY ->
-                                        dragOffsetY += deltaY
-                                        val cur = draggingIndex ?: return@M3SwipeableCategoryRow
-                                        val steps = (dragOffsetY / itemHeightPx).roundToInt()
-                                        val target = (cur + steps).coerceIn(0, localCategories.size - 1)
-                                        if (target != cur) {
-                                            val mutable = localCategories.toMutableList()
-                                            val item = mutable.removeAt(cur)
-                                            mutable.add(target, item)
-                                            localCategories = mutable
-                                            draggingIndex = target
-                                            dragOffsetY -= (target - cur) * itemHeightPx
-                                            hapticHelper.performTick()
+                                        totalDragDistanceY += deltaY
+                                        val maxIndex = localCategories.size - 1
+
+                                        // Hysteresis slot swapping: requires crossing 55% of the slot
+                                        if (currentTargetIndex < maxIndex) {
+                                            val downThreshold = (currentTargetIndex - dragStartCategoryIndex + 0.55f) * slotHeight
+                                            if (totalDragDistanceY > downThreshold) {
+                                                currentTargetIndex++
+                                                hapticHelper.performTick()
+                                            }
+                                        }
+                                        if (currentTargetIndex > 0) {
+                                            val upThreshold = (currentTargetIndex - dragStartCategoryIndex - 0.55f) * slotHeight
+                                            if (totalDragDistanceY < upThreshold) {
+                                                currentTargetIndex--
+                                                hapticHelper.performTick()
+                                            }
                                         }
 
                                         // Determine auto-scroll speed based on distance to screen edges
@@ -844,21 +888,31 @@ fun SettingsScreen(
                                         }
                                     },
                                     onEndDrag = {
+                                        val draggedId = draggingCategoryId
+                                        val startIdx = dragStartCategoryIndex
+                                        val targetIdx = currentTargetIndex
+
                                         autoScrollSpeed = 0f
-                                        val from = uiState.categories
-                                        val to = localCategories
-                                        draggingIndex = null
-                                        dragOffsetY = 0f
+                                        draggingCategoryId = null
+                                        dragStartCategoryIndex = -1
+                                        currentTargetIndex = -1
+                                        totalDragDistanceY = 0f
                                         hapticHelper.performClick()
-                                        if (from != to) {
-                                            viewModel.reorderCategories(to)
+
+                                        if (draggedId != null && startIdx in localCategories.indices && targetIdx in localCategories.indices && startIdx != targetIdx) {
+                                            val reordered = localCategories.toMutableList()
+                                            val item = reordered.removeAt(startIdx)
+                                            reordered.add(targetIdx, item)
+                                            localCategories = reordered
+                                            viewModel.reorderCategories(reordered)
                                         }
                                     },
                                     onCancelDrag = {
                                         autoScrollSpeed = 0f
-                                        draggingIndex = null
-                                        dragOffsetY = 0f
-                                        localCategories = uiState.categories
+                                        draggingCategoryId = null
+                                        dragStartCategoryIndex = -1
+                                        currentTargetIndex = -1
+                                        totalDragDistanceY = 0f
                                     },
                                     onToggleReveal = {
                                         revealedCategoryId = if (revealedCategoryId == category.id) null else category.id
@@ -1348,6 +1402,7 @@ private fun M3SwipeableCategoryRow(
     totalCount: Int,
     isRevealed: Boolean,
     isDragging: Boolean = false,
+    isAnyDragging: Boolean = false,
     dragOffsetY: Float = 0f,
     onStartDrag: () -> Unit = {},
     onDrag: (deltaY: Float, pointerWindowY: Float) -> Unit = { _, _ -> },
@@ -1414,7 +1469,8 @@ private fun M3SwipeableCategoryRow(
                 scaleY = if (isDragging) 1.03f else 1.0f
                 shadowElevation = if (isDragging) 24f else 0f
             }
-            .pointerInput(category.id, isRevealed) {
+            .pointerInput(category.id, isRevealed, isAnyDragging) {
+                if (isAnyDragging) return@pointerInput
                 var isHorizontalDrag = false
                 detectHorizontalDragGestures(
                     onDragStart = { isHorizontalDrag = false },
@@ -1539,16 +1595,12 @@ private fun M3SwipeableCategoryRow(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    IconButton(
-                        onClick = onToggleReveal,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DragHandle,
-                            contentDescription = "Изменить порядок или открыть действия",
-                            tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.DragHandle,
+                        contentDescription = "Изменить порядок",
+                        tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
             }
         }
