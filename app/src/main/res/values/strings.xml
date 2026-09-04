@@ -182,4 +182,24 @@
     <string name="layout_grid_2col">Сетка 2 столбца</string>
     <string name="add_favorite">В избранное</string>
     <string name="remove_favorite">Из избранного</string>
+
+    <!-- AI Features -->
+    <string name="ai_section_title">Нейросети</string>
+    <string name="ai_section_subtitle">Умное автозаполнение карт с помощью искусственного интеллекта</string>
+    <string name="ai_enable_title">ИИ-Автозаполнение</string>
+    <string name="ai_enable_subtitle">Определение магазина, цвета и категории по фото</string>
+    <string name="ai_provider_title">Провайдер нейросети</string>
+    <string name="ai_api_key_title">API-ключ</string>
+    <string name="ai_api_key_hint">Вставьте ключ Google Gemini</string>
+    <string name="ai_api_key_help">Получить бесплатный ключ в Google AI Studio</string>
+    <string name="ai_model_title">Модель</string>
+    <string name="ai_test_connection_action">Проверить ключ</string>
+    <string name="ai_test_connection_loading">Проверка подключения…</string>
+    <string name="ai_test_connection_success">Ключ валиден! Модель «%s» готова к работе</string>
+    <string name="ai_test_connection_error">Ошибка проверки: %s</string>
+    <string name="ai_privacy_note">Фотографии карт отправляются в Google Gemini только при использовании функции автозаполнения. Штрихкод распознаётся локально.</string>
+    <string name="ai_autofill_fab_label">Автозаполнение</string>
+    <string name="ai_provider_gemini">Google Gemini</string>
+    <string name="ai_provider_openai">OpenAI (Скоро)</string>
+    <string name="ai_provider_openrouter">OpenRouter (Скоро)</string>
 </resources>

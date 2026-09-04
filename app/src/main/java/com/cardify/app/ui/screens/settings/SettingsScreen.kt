@@ -58,6 +58,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cardify.app.R
 import com.cardify.app.data.local.ThemeMode
+import com.cardify.app.data.local.AiProvider
+import com.cardify.app.data.local.AiSettingsHelper
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import com.cardify.app.domain.model.CardCategory
 import com.cardify.app.ui.components.*
 import com.cardify.app.ui.components.M3SettingsSegmentedSwitcher
@@ -567,6 +572,373 @@ fun SettingsScreen(
                                         viewModel.setFlagSecureEnabled(context, it)
                                     }
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // AI & Smart Autofill Section
+            item(key = "ai_section", contentType = "surface_blocks") {
+                Column {
+                    Text(
+                        text = stringResource(R.string.ai_section_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 14.dp, bottom = 4.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    val aiMainBottomCorner by animateDpAsState(
+                        targetValue = if (uiState.isAiEnabled) 6.dp else 24.dp,
+                        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                        label = "aiMainBottomCorner"
+                    )
+
+                    // 1. Master AI Toggle Card
+                    Surface(
+                        onClick = {
+                            hapticHelper.performClick()
+                            viewModel.setAiEnabled(context, !uiState.isAiEnabled)
+                        },
+                        shape = RoundedCornerShape(
+                            topStart = 24.dp,
+                            topEnd = 24.dp,
+                            bottomStart = aiMainBottomCorner,
+                            bottomEnd = aiMainBottomCorner
+                        ),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        border = null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(22.dp))
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.ai_enable_title),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.ai_enable_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = uiState.isAiEnabled,
+                                onCheckedChange = {
+                                    hapticHelper.performClick()
+                                    viewModel.setAiEnabled(context, it)
+                                }
+                            )
+                        }
+                    }
+
+                    // 2. Expandable AI Configuration Panel
+                    AnimatedVisibility(
+                        visible = uiState.isAiEnabled,
+                        enter = expandVertically(animationSpec = tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(250)),
+                        exit = shrinkVertically(animationSpec = tween(260, easing = FastOutSlowInEasing)) + fadeOut(tween(200))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            // Provider Switcher Block
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                border = null,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.ai_provider_title),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    val providerItems = remember {
+                                        listOf(
+                                            SegmentItem(AiProvider.GEMINI, "Gemini", Icons.Rounded.AutoAwesome),
+                                            SegmentItem(AiProvider.OPENAI, "OpenAI", Icons.Rounded.SmartToy),
+                                            SegmentItem(AiProvider.OPENROUTER, "Router", Icons.Rounded.Hub)
+                                        )
+                                    }
+                                    M3SettingsSegmentedSwitcher(
+                                        items = providerItems,
+                                        selectedValue = uiState.aiProvider,
+                                        showLabels = true,
+                                        onSelect = { provider ->
+                                            if (provider == AiProvider.GEMINI) {
+                                                viewModel.setAiProvider(context, provider)
+                                            } else {
+                                                Toast.makeText(context, context.getString(if (provider == AiProvider.OPENAI) R.string.ai_provider_openai else R.string.ai_provider_openrouter), Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+
+                            // API Key Block
+                            var isKeyVisible by remember { mutableStateOf(false) }
+                            val clipboardManager = LocalClipboardManager.current
+
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                border = null,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.ai_api_key_title),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        // Link to get API key
+                                        TextButton(
+                                            onClick = {
+                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey"))
+                                                context.startActivity(intent)
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    text = stringResource(R.string.ai_api_key_help),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(6.dp))
+
+                                    OutlinedTextField(
+                                        value = uiState.aiApiKey,
+                                        onValueChange = {
+                                            viewModel.setAiApiKey(context, it)
+                                            viewModel.clearAiTestResult()
+                                        },
+                                        placeholder = {
+                                            Text(
+                                                text = stringResource(R.string.ai_api_key_hint),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            )
+                                        },
+                                        visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        leadingIcon = {
+                                            Icon(Icons.Rounded.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        },
+                                        trailingIcon = {
+                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 4.dp)) {
+                                                if (uiState.aiApiKey.isBlank()) {
+                                                    IconButton(onClick = {
+                                                        val clipText = clipboardManager.getText()?.text
+                                                        if (!clipText.isNullOrBlank()) {
+                                                            hapticHelper.performClick()
+                                                            viewModel.setAiApiKey(context, clipText)
+                                                        }
+                                                    }) {
+                                                        Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste", modifier = Modifier.size(20.dp))
+                                                    }
+                                                } else {
+                                                    IconButton(onClick = { isKeyVisible = !isKeyVisible }) {
+                                                        Icon(
+                                                            imageVector = if (isKeyVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                                            contentDescription = "Toggle visibility",
+                                                            modifier = Modifier.size(20.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+
+                            // Model Selection Block
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                border = null,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.ai_model_title),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    val modelItems = remember {
+                                        listOf(
+                                            SegmentItem("gemini-2.0-flash", "2.0 Flash", Icons.Rounded.Bolt),
+                                            SegmentItem("gemini-1.5-flash", "1.5 Flash", Icons.Rounded.Speed),
+                                            SegmentItem("gemini-1.5-pro", "1.5 Pro", Icons.Rounded.Psychology)
+                                        )
+                                    }
+                                    M3SettingsSegmentedSwitcher(
+                                        items = modelItems,
+                                        selectedValue = uiState.aiModel,
+                                        showLabels = true,
+                                        onSelect = { model ->
+                                            viewModel.setAiModel(context, model)
+                                            viewModel.clearAiTestResult()
+                                        }
+                                    )
+                                }
+                            }
+
+                            // Test Connection & Status Block (Bottom Connected Item)
+                            Surface(
+                                shape = RoundedCornerShape(
+                                    topStart = 6.dp,
+                                    topEnd = 6.dp,
+                                    bottomStart = 24.dp,
+                                    bottomEnd = 24.dp
+                                ),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                border = null,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp)
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            hapticHelper.performClick()
+                                            viewModel.testAiConnection(uiState.aiApiKey, uiState.aiModel)
+                                        },
+                                        enabled = uiState.aiApiKey.isNotBlank() && !uiState.isTestingAiConnection,
+                                        shape = PillShape,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        )
+                                    ) {
+                                        if (uiState.isTestingAiConnection) {
+                                            CircularProgressIndicator(
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(18.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(stringResource(R.string.ai_test_connection_loading))
+                                        } else {
+                                            Icon(Icons.Rounded.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(stringResource(R.string.ai_test_connection_action))
+                                        }
+                                    }
+
+                                    // Status Banner
+                                    uiState.aiTestConnectionResult?.let { result ->
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        val isSuccess = result.isSuccess
+                                        val bannerColor = if (isSuccess) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+                                        val bannerContentColor = if (isSuccess) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = bannerColor,
+                                            contentColor = bannerContentColor,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isSuccess) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Text(
+                                                    text = if (isSuccess) {
+                                                        stringResource(R.string.ai_test_connection_success, result.getOrNull() ?: "")
+                                                    } else {
+                                                        stringResource(R.string.ai_test_connection_error, result.exceptionOrNull()?.message ?: "Unknown error")
+                                                    },
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    // Privacy Note
+                                    Row(
+                                        verticalAlignment = Alignment.Top,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Security,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.ai_privacy_note),
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

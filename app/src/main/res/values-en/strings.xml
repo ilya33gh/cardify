@@ -182,4 +182,24 @@
     <string name="layout_grid_2col">2-column grid</string>
     <string name="add_favorite">Add to favorites</string>
     <string name="remove_favorite">Remove from favorites</string>
+
+    <!-- AI Features -->
+    <string name="ai_section_title">AI Features</string>
+    <string name="ai_section_subtitle">Smart card autofill powered by artificial intelligence</string>
+    <string name="ai_enable_title">AI Autofill</string>
+    <string name="ai_enable_subtitle">Recognize store name, color and category from photos</string>
+    <string name="ai_provider_title">AI Provider</string>
+    <string name="ai_api_key_title">API Key</string>
+    <string name="ai_api_key_hint">Paste Google Gemini API key</string>
+    <string name="ai_api_key_help">Get a free key at Google AI Studio</string>
+    <string name="ai_model_title">Model</string>
+    <string name="ai_test_connection_action">Test Key</string>
+    <string name="ai_test_connection_loading">Testing connection…</string>
+    <string name="ai_test_connection_success">Key is valid! Model \"%s\" is ready</string>
+    <string name="ai_test_connection_error">Connection error: %s</string>
+    <string name="ai_privacy_note">Card photos are sent to Google Gemini only during autofill. Barcodes are scanned locally.</string>
+    <string name="ai_autofill_fab_label">AI Autofill</string>
+    <string name="ai_provider_gemini">Google Gemini</string>
+    <string name="ai_provider_openai">OpenAI (Coming soon)</string>
+    <string name="ai_provider_openrouter">OpenRouter (Coming soon)</string>
 </resources>

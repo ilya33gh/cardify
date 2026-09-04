@@ -18,11 +18,23 @@ import kotlinx.coroutines.launch
 import com.cardify.app.R
 import com.cardify.app.ui.components.HapticPreference
 
+import com.cardify.app.data.local.AiProvider
+import com.cardify.app.data.local.AiSettingsHelper
+
 data class SecurityTuple(
     val biometric: Boolean,
     val timeout: Int,
     val flagSecure: Boolean,
     val privacy: Boolean
+)
+
+data class AiTuple(
+    val isEnabled: Boolean,
+    val provider: AiProvider,
+    val apiKey: String,
+    val model: String,
+    val isTesting: Boolean,
+    val testResult: Result<String>?
 )
 
 data class MessageState(
@@ -43,6 +55,12 @@ data class SettingsUiState(
     val isPrivacyModeEnabled: Boolean = false,
     val isExporting: Boolean = false,
     val isImporting: Boolean = false,
+    val isAiEnabled: Boolean = false,
+    val aiProvider: AiProvider = AiProvider.GEMINI,
+    val aiApiKey: String = "",
+    val aiModel: String = AiSettingsHelper.DEFAULT_GEMINI_MODEL,
+    val isTestingAiConnection: Boolean = false,
+    val aiTestConnectionResult: Result<String>? = null,
     val message: String? = null,
     val messageResId: Int? = null,
     val messageArgs: List<Any> = emptyList()
@@ -56,6 +74,8 @@ class SettingsViewModel(
     private val _messageState = MutableStateFlow(MessageState())
     private val _isExporting = MutableStateFlow(false)
     private val _isImporting = MutableStateFlow(false)
+    private val _isTestingAiConnection = MutableStateFlow(false)
+    private val _aiTestConnectionResult = MutableStateFlow<Result<String>?>(null)
 
     private val actionState = combine(_isExporting, _isImporting, _messageState) { exporting, importing, msgState ->
         Triple(exporting, importing, msgState)
@@ -78,14 +98,30 @@ class SettingsViewModel(
         Triple(mode, dynamic, haptic)
     }
 
-    // Pre-warmed state flow combining categories, language, theme, security, and action state
+    private val aiTupleState = combine(
+        combine(AiSettingsHelper.isAiEnabled, AiSettingsHelper.selectedProvider, AiSettingsHelper.apiKey) { enabled, provider, key ->
+            Triple(enabled, provider, key)
+        },
+        combine(AiSettingsHelper.selectedModel, _isTestingAiConnection, _aiTestConnectionResult) { model, testing, result ->
+            Triple(model, testing, result)
+        }
+    ) { (enabled, provider, key), (model, testing, result) ->
+        AiTuple(enabled, provider, key, model, testing, result)
+    }
+
+    private val displayAndSecurityState = combine(themeTupleState, securityState) { theme, sec ->
+        Pair(theme, sec)
+    }
+
+    // Pre-warmed state flow combining categories, language, theme, security, AI, and action state
     val uiState: StateFlow<SettingsUiState> = combine(
         categoryRepository.getAllCategories(),
         LocaleHelper.currentLanguage,
-        themeTupleState,
-        securityState,
+        displayAndSecurityState,
+        aiTupleState,
         actionState
-    ) { categories, language, (themeMode, isDynamicColor, isHaptic), sec, (exporting, importing, msgState) ->
+    ) { categories, language, (theme, sec), ai, (exporting, importing, msgState) ->
+        val (themeMode, isDynamicColor, isHaptic) = theme
         SettingsUiState(
             categories = categories,
             currentLanguage = language,
@@ -98,6 +134,12 @@ class SettingsViewModel(
             isPrivacyModeEnabled = sec.privacy,
             isExporting = exporting,
             isImporting = importing,
+            isAiEnabled = ai.isEnabled,
+            aiProvider = ai.provider,
+            aiApiKey = ai.apiKey,
+            aiModel = ai.model,
+            isTestingAiConnection = ai.isTesting,
+            aiTestConnectionResult = ai.testResult,
             message = msgState.text,
             messageResId = msgState.resId,
             messageArgs = msgState.args
@@ -138,6 +180,36 @@ class SettingsViewModel(
 
     fun setPrivacyModeEnabled(context: Context, enabled: Boolean) {
         SecurityHelper.setPrivacyModeEnabled(context, enabled)
+    }
+
+    fun setAiEnabled(context: Context, enabled: Boolean) {
+        AiSettingsHelper.setAiEnabled(context, enabled)
+    }
+
+    fun setAiProvider(context: Context, provider: AiProvider) {
+        AiSettingsHelper.setProvider(context, provider)
+    }
+
+    fun setAiApiKey(context: Context, key: String) {
+        AiSettingsHelper.setApiKey(context, key)
+    }
+
+    fun setAiModel(context: Context, model: String) {
+        AiSettingsHelper.setModel(context, model)
+    }
+
+    fun testAiConnection(key: String, model: String) {
+        viewModelScope.launch {
+            _isTestingAiConnection.value = true
+            _aiTestConnectionResult.value = null
+            val result = AiSettingsHelper.testGeminiConnection(key, model)
+            _aiTestConnectionResult.value = result
+            _isTestingAiConnection.value = false
+        }
+    }
+
+    fun clearAiTestResult() {
+        _aiTestConnectionResult.value = null
     }
 
     fun addCategory(name: String, colorHex: String, iconName: String) {
