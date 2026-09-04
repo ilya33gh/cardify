@@ -8,6 +8,8 @@ import android.view.View
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.AnticipateInterpolator
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -35,6 +37,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        updateOrientationPolicy(resources.configuration)
         enableEdgeToEdge()
 
         pendingDeepLinkUri.value = intent?.data
@@ -200,4 +203,45 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateOrientationPolicy(newConfig)
+    }
+
+    private fun updateOrientationPolicy(configuration: Configuration) {
+        val isTabletOrFoldable = isTabletOrFoldableDevice(configuration)
+        val targetOrientation = if (isTabletOrFoldable) {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        if (requestedOrientation != targetOrientation) {
+            requestedOrientation = targetOrientation
+        }
+    }
+
+    private fun isTabletOrFoldableDevice(configuration: Configuration): Boolean {
+        // Standard Android threshold for tablets & large displays (sw600dp)
+        if (configuration.smallestScreenWidthDp >= 600) {
+            return true
+        }
+        val minDim = minOf(configuration.screenWidthDp, configuration.screenHeightDp)
+        val maxDim = maxOf(configuration.screenWidthDp, configuration.screenHeightDp)
+        val aspectRatio = if (minDim > 0) maxDim.toFloat() / minDim.toFloat() else 2f
+
+        val hasHinge = try {
+            packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle")
+        } catch (_: Throwable) {
+            false
+        }
+
+        // Foldable inner display heuristic (hinge sensor + wide display or square-ish aspect ratio)
+        if (hasHinge && minDim >= 500) {
+            return true
+        }
+
+        return minDim >= 520 && aspectRatio < 1.45f
+    }
 }
+

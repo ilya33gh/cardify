@@ -273,13 +273,13 @@ fun ExpressiveLoyaltyCard(
                     }
                 }
 
-                // Favorite Round Pink Badge with White Border
+                // Favorite Round Pink Badge with Light Pink Border
                 if (card.isFavorite) {
                     Surface(
                         shape = CircleShape,
                         color = ExpressivePink,
                         contentColor = Color.White,
-                        border = BorderStroke(2.dp, Color.White),
+                        border = BorderStroke(2.dp, ExpressiveLightPink),
                         tonalElevation = 0.dp,
                         shadowElevation = 0.dp,
                         modifier = Modifier.size(28.dp)
@@ -579,7 +579,7 @@ fun ExpressiveLoyaltyCardGrid(
                         shape = CircleShape,
                         color = ExpressivePink,
                         contentColor = Color.White,
-                        border = BorderStroke(2.dp, Color.White),
+                        border = BorderStroke(2.dp, ExpressiveLightPink),
                         tonalElevation = 0.dp,
                         shadowElevation = 0.dp,
                         modifier = Modifier.size(28.dp)
