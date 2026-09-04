@@ -214,4 +214,20 @@
     <string name="ai_model_3_8_flash_subtitle">Экспериментальная модель нового поколения</string>
     <string name="ai_model_1_5_flash_subtitle">Проверенная и стабильная рабочая модель</string>
     <string name="ai_model_1_5_pro_subtitle">Максимальное качество и глубокий контекст</string>
+
+    <!-- AI Smart Capture -->
+    <string name="ai_capture_step_front_title">Лицевая сторона</string>
+    <string name="ai_capture_step_front_hint">Сфотографируйте карту с логотипом или названием</string>
+    <string name="ai_capture_step_back_title">Обратная сторона</string>
+    <string name="ai_capture_step_back_hint">Наведите на штрихкод или обратную сторону карты</string>
+    <string name="ai_capture_step_indicator">Шаг %1$d из %2$d</string>
+    <string name="ai_capture_barcode_detected">Штрихкод обнаружен (%s)</string>
+    <string name="ai_capture_skip_back">Пропустить</string>
+    <string name="ai_capture_retake">Переснять</string>
+    <string name="ai_capture_analyzing_title">ИИ распознаёт карту…</string>
+    <string name="ai_capture_analyzing_subtitle">Определяем магазин, категорию и фирменный цвет</string>
+    <string name="ai_capture_gallery_action">Выбрать фото</string>
+    <string name="ai_capture_error_title">Ошибка распознавания</string>
+    <string name="ai_capture_retry_action">Повторить</string>
+    <string name="ai_capture_manual_action">Заполнить вручную</string>
 </resources>

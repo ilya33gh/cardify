@@ -5,6 +5,7 @@ import android.net.Uri
 sealed class NavRoute(val route: String) {
     data object Wallet : NavRoute("wallet")
     data object Scanner : NavRoute("scanner")
+    data object AiCapture : NavRoute("ai_capture")
     data object Settings : NavRoute("settings")
 
     data object AddCard : NavRoute("add_card?barcodeValue={barcodeValue}&formatName={formatName}&title={title}&colorHex={colorHex}&notes={notes}&categoryName={categoryName}") {

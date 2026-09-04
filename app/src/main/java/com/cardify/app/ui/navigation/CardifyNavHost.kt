@@ -28,6 +28,8 @@ import com.cardify.app.ui.screens.addedit.AddEditCardScreen
 import com.cardify.app.ui.screens.addedit.AddEditCardViewModel
 import com.cardify.app.ui.screens.scanner.CameraScannerScreen
 import com.cardify.app.ui.screens.scanner.CameraScannerViewModel
+import com.cardify.app.ui.screens.aicapture.AiCardCaptureScreen
+import com.cardify.app.ui.screens.aicapture.AiCardCaptureViewModel
 import com.cardify.app.ui.screens.settings.SettingsScreen
 import com.cardify.app.ui.screens.settings.SettingsViewModel
 import com.cardify.app.ui.screens.wallet.WalletScreen
@@ -128,6 +130,40 @@ fun CardifyNavHost(
                     onNavigateToManualAdd = {
                         navController.navigate(NavRoute.AddCard.createRoute()) {
                             popUpTo(NavRoute.Scanner.route) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
+            composable(NavRoute.AiCapture.route) {
+                val aiCaptureViewModel: AiCardCaptureViewModel = viewModel(
+                    factory = AiCardCaptureViewModel.Factory(categoryRepository)
+                )
+                AiCardCaptureScreen(
+                    viewModel = aiCaptureViewModel,
+                    onNavigateBack = onPopBack,
+                    onCardRecognized = { result, barcodeValue, barcodeFormat ->
+                        navController.navigate(
+                            NavRoute.AddCard.createRoute(
+                                barcodeValue = barcodeValue,
+                                formatName = barcodeFormat,
+                                title = result.title,
+                                colorHex = result.colorHex,
+                                notes = result.notes,
+                                categoryName = result.categoryName
+                            )
+                        ) {
+                            popUpTo(NavRoute.AiCapture.route) { inclusive = true }
+                        }
+                    },
+                    onContinueManual = { barcodeValue, barcodeFormat ->
+                        navController.navigate(
+                            NavRoute.AddCard.createRoute(
+                                barcodeValue = barcodeValue,
+                                formatName = barcodeFormat
+                            )
+                        ) {
+                            popUpTo(NavRoute.AiCapture.route) { inclusive = true }
                         }
                     }
                 )

@@ -214,4 +214,20 @@
     <string name="ai_model_3_8_flash_subtitle">Experimental next-gen model</string>
     <string name="ai_model_1_5_flash_subtitle">Proven, reliable and stable model</string>
     <string name="ai_model_1_5_pro_subtitle">Maximum intelligence and complex reasoning</string>
+
+    <!-- AI Smart Capture -->
+    <string name="ai_capture_step_front_title">Front Side</string>
+    <string name="ai_capture_step_front_hint">Take a photo of the card with logo or store name</string>
+    <string name="ai_capture_step_back_title">Back Side</string>
+    <string name="ai_capture_step_back_hint">Point at the barcode or back side of the card</string>
+    <string name="ai_capture_step_indicator">Step %1$d of %2$d</string>
+    <string name="ai_capture_barcode_detected">Barcode detected (%s)</string>
+    <string name="ai_capture_skip_back">Skip</string>
+    <string name="ai_capture_retake">Retake</string>
+    <string name="ai_capture_analyzing_title">AI is analyzing card…</string>
+    <string name="ai_capture_analyzing_subtitle">Detecting store brand, category, and color</string>
+    <string name="ai_capture_gallery_action">Choose photo</string>
+    <string name="ai_capture_error_title">Recognition Error</string>
+    <string name="ai_capture_retry_action">Retry</string>
+    <string name="ai_capture_manual_action">Enter manually</string>
 </resources>
