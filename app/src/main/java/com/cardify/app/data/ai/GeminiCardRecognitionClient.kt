@@ -1,4 +1,4 @@
-﻿package com.cardify.app.data.ai
+package com.cardify.app.data.ai
 
 import android.graphics.Bitmap
 import com.cardify.app.data.local.AiSettingsHelper
@@ -46,7 +46,7 @@ class GeminiCardRecognitionClient : AiCardRecognitionService {
 
         var connection: HttpURLConnection? = null
         try {
-            val urlString = "https://generativelanguage.googleapis.com/v1beta/models/="
+            val urlString = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
             val url = URL(urlString)
             connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -118,9 +118,9 @@ class GeminiCardRecognitionClient : AiCardRecognitionService {
                 val errorResponse = errorStream?.bufferedReader()?.use { it.readText() } ?: ""
                 val errorMessage = try {
                     val errorJson = JSONObject(errorResponse)
-                    errorJson.optJSONObject("error")?.optString("message") ?: "HTTP "
+                    errorJson.optJSONObject("error")?.optString("message") ?: "HTTP $responseCode"
                 } catch (_: Throwable) {
-                    "HTTP "
+                    "HTTP $responseCode"
                 }
                 Result.failure(Exception(formatUserFriendlyError(responseCode, errorMessage)))
             }
@@ -137,7 +137,7 @@ class GeminiCardRecognitionClient : AiCardRecognitionService {
 
     private fun buildRecognitionPrompt(existingCategories: List<String>): String {
         val categoryContext = if (existingCategories.isNotEmpty()) {
-            "User's existing categories (prioritize choosing one of these if appropriate): []."
+            "User's existing categories (prioritize choosing one of these if appropriate): [${existingCategories.joinToString(", ")}]."
         } else {
             "Standard categories (choose the most suitable in Russian or English): [Продукты, Одежда и обувь, Здоровье и аптеки, Косметика и парфюмерия, Кафе и рестораны, Электроника, Дом и ремонт, Спорт, АЗС, Детские товары, Развлечения, Услуги, Транспорт]."
         }
@@ -151,8 +151,8 @@ Extract the following information in strictly valid JSON format:
 
 {
   "title": "Official name of the store, supermarket, retail brand, or company (e.g. 'Пятёрочка', 'Магнит', 'Лента', 'Перекрёсток', 'ВкусВилл', 'Золотое Яблоко', 'Спортмастер', 'Леруа Мерлен', 'IKEA', 'Nike', 'Sephora', 'Starbucks')",
-  "categoryName": "The most appropriate category name for this business. ",
-  "colorHex": "The dominant brand/card color identifier chosen from this palette: [], or a hex color string like '#E53935' representing the brand's primary color.",
+  "categoryName": "The most appropriate category name for this business. $categoryContext",
+  "colorHex": "The dominant brand/card color identifier chosen from this palette: [$supportedColors], or a hex color string like '#E53935' representing the brand's primary color.",
   "cardNumber": "Card number or account identifier printed on the card as visible text (e.g. '7789 0123 4567'), or null. (Do not guess barcodes)",
   "notes": "Card type, loyalty tier, or program name (e.g. 'Выручай-карта', 'Клубная карта', 'Карта №1', 'Gold', 'Бонусная программа'), or null"
 }
@@ -200,19 +200,19 @@ Output strictly valid JSON with these fields.
                 )
             )
         } catch (e: Exception) {
-            Result.failure(Exception("Ошибка обработки ответа ИИ: "))
+            Result.failure(Exception("Ошибка обработки ответа ИИ: ${e.message}"))
         }
     }
 
     private fun cleanJsonString(text: String): String {
         var clean = text.trim()
-        if (clean.startsWith("`json")) {
-            clean = clean.removePrefix("`json").trim()
-        } else if (clean.startsWith("`")) {
-            clean = clean.removePrefix("`").trim()
+        if (clean.startsWith("```json")) {
+            clean = clean.removePrefix("```json").trim()
+        } else if (clean.startsWith("```")) {
+            clean = clean.removePrefix("```").trim()
         }
-        if (clean.endsWith("`")) {
-            clean = clean.removeSuffix("`").trim()
+        if (clean.endsWith("```")) {
+            clean = clean.removeSuffix("```").trim()
         }
         return clean.trim()
     }
@@ -247,11 +247,12 @@ Output strictly valid JSON with these fields.
 
     private fun formatUserFriendlyError(code: Int, rawMessage: String): String {
         return when (code) {
-            400 -> "Неверный API-ключ или параметры запроса ()"
-            403 -> "Доступ запрещен. Проверьте права API-ключа в Google AI Studio"
-            429 -> "Превышен лимит запросов к Gemini API. Повторите через минуту"
-            500, 503 -> "Сервер Gemini временно перегружен ()"
-            else -> "Ошибка сервера (): "
+            400 -> "Неверный API-ключ или параметры запроса ($code: $rawMessage)"
+            403 -> "Доступ запрещен. Проверьте права API-ключа в Google AI Studio ($code: $rawMessage)"
+            404 -> "Модель не найдена в API ($code: $rawMessage)"
+            429 -> "Превышен лимит запросов к Gemini API ($code)"
+            500, 503 -> "Сервер Gemini временно перегружен ($code: $rawMessage)"
+            else -> "Ошибка сервера ($code): $rawMessage"
         }
     }
 }
