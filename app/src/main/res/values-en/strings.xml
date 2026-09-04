@@ -98,6 +98,10 @@
     <string name="import_json_subtitle">Restore cards from a file</string>
     <string name="categories_section_title">Card Categories</string>
     <string name="add_category_action">Add</string>
+    <string name="reset_categories_action">Reset</string>
+    <string name="reset_categories_dialog_title">Reset categories?</string>
+    <string name="reset_categories_dialog_message">All categories will be restored to their defaults. Your custom categories will be removed.</string>
+    <string name="categories_reset_toast">Categories restored to default</string>
     <string name="new_category_title">New Category</string>
     <string name="category_name_label">Name</string>
     <string name="category_icon_label">Icon</string>

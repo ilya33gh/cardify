@@ -20,6 +20,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,6 +43,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import com.cardify.app.ui.components.M3ExpressiveCollapsingHeader
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +66,8 @@ import com.cardify.app.ui.components.getCategoryIcon
 import com.cardify.app.ui.components.getLocalizedCategoryRes
 import com.cardify.app.ui.components.rememberHapticHelper
 import com.cardify.app.ui.theme.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -88,6 +94,7 @@ fun SettingsScreen(
     val hapticHelper = rememberHapticHelper()
 
     var showAddCategoryDialog by remember { mutableStateOf(false) }
+    var showResetCategoriesDialog by remember { mutableStateOf(false) }
     var showImportLinkDialog by remember { mutableStateOf(false) }
     var showExportBottomSheet by remember { mutableStateOf(false) }
     var categoryToEdit by remember { mutableStateOf<CardCategory?>(null) }
@@ -581,7 +588,6 @@ fun SettingsScreen(
                         // Export JSON Block
                         Surface(
                             onClick = {
-                                hapticHelper.performClick()
                                 showExportBottomSheet = true
                             },
                             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
@@ -623,6 +629,11 @@ fun SettingsScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
                             }
                         }
 
@@ -696,33 +707,87 @@ fun SettingsScreen(
                             modifier = Modifier.padding(start = 14.dp)
                         )
 
-                        FilledTonalButton(
-                            onClick = { showAddCategoryDialog = true },
-                            shape = PillShape,
-                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.add_category_action),
-                                style = MaterialTheme.typography.labelLarge
-                            )
+                            FilledTonalButton(
+                                onClick = {
+                                    hapticHelper.performDestructiveWarning()
+                                    showResetCategoriesDialog = true
+                                },
+                                shape = PillShape,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.reset_categories_action),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+
+                            FilledTonalButton(
+                                onClick = { showAddCategoryDialog = true },
+                                shape = PillShape,
+                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.add_category_action),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Connected Category Rows with 2.dp inner seams and Drag & Drop Reordering
+                    // Connected Category Rows with 2.dp inner seams and Drag & Drop Reordering with Edge Auto-Scroll
                     val density = LocalDensity.current
                     val itemHeightPx = with(density) { 72.dp.toPx() }
                     var localCategories by remember(uiState.categories) { mutableStateOf(uiState.categories) }
                     var draggingIndex by remember { mutableStateOf<Int?>(null) }
                     var dragOffsetY by remember { mutableFloatStateOf(0f) }
+                    var autoScrollSpeed by remember { mutableFloatStateOf(0f) }
+
+                    val configuration = LocalConfiguration.current
+                    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
+                    val topScrollThreshold = with(density) { (statusBarHeight + 120.dp).toPx() }
+                    val bottomScrollThreshold = screenHeightPx - with(density) { 90.dp.toPx() }
 
                     LaunchedEffect(uiState.categories) {
                         if (draggingIndex == null) {
                             localCategories = uiState.categories
+                        }
+                    }
+
+                    // Auto-scroll loop while dragging category near screen boundaries
+                    LaunchedEffect(draggingIndex, autoScrollSpeed) {
+                        if (draggingIndex != null && autoScrollSpeed != 0f) {
+                            while (isActive) {
+                                lazyListState.scrollBy(autoScrollSpeed)
+                                dragOffsetY += autoScrollSpeed
+                                val cur = draggingIndex ?: break
+                                val steps = (dragOffsetY / itemHeightPx).roundToInt()
+                                val target = (cur + steps).coerceIn(0, localCategories.size - 1)
+                                if (target != cur) {
+                                    val mutable = localCategories.toMutableList()
+                                    val item = mutable.removeAt(cur)
+                                    mutable.add(target, item)
+                                    localCategories = mutable
+                                    draggingIndex = target
+                                    dragOffsetY -= (target - cur) * itemHeightPx
+                                    hapticHelper.performTick()
+                                }
+                                delay(16)
+                            }
                         }
                     }
 
@@ -746,9 +811,10 @@ fun SettingsScreen(
                                         revealedCategoryId = null
                                         draggingIndex = index
                                         dragOffsetY = 0f
+                                        autoScrollSpeed = 0f
                                         hapticHelper.performHeavyClick()
                                     },
-                                    onDrag = { deltaY ->
+                                    onDrag = { deltaY, pointerWindowY ->
                                         dragOffsetY += deltaY
                                         val cur = draggingIndex ?: return@M3SwipeableCategoryRow
                                         val steps = (dragOffsetY / itemHeightPx).roundToInt()
@@ -762,8 +828,23 @@ fun SettingsScreen(
                                             dragOffsetY -= (target - cur) * itemHeightPx
                                             hapticHelper.performTick()
                                         }
+
+                                        // Determine auto-scroll speed based on distance to screen edges
+                                        autoScrollSpeed = when {
+                                            pointerWindowY > 0f && pointerWindowY < topScrollThreshold -> {
+                                                val ratio = ((topScrollThreshold - pointerWindowY) / topScrollThreshold.coerceAtLeast(1f)).coerceIn(0.1f, 1f)
+                                                -with(density) { (12.dp * ratio).toPx() }
+                                            }
+                                            pointerWindowY > bottomScrollThreshold -> {
+                                                val span = (screenHeightPx - bottomScrollThreshold).coerceAtLeast(1f)
+                                                val ratio = ((pointerWindowY - bottomScrollThreshold) / span).coerceIn(0.1f, 1f)
+                                                with(density) { (12.dp * ratio).toPx() }
+                                            }
+                                            else -> 0f
+                                        }
                                     },
                                     onEndDrag = {
+                                        autoScrollSpeed = 0f
                                         val from = uiState.categories
                                         val to = localCategories
                                         draggingIndex = null
@@ -774,6 +855,7 @@ fun SettingsScreen(
                                         }
                                     },
                                     onCancelDrag = {
+                                        autoScrollSpeed = 0f
                                         draggingIndex = null
                                         dragOffsetY = 0f
                                         localCategories = uiState.categories
@@ -1202,6 +1284,58 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (showResetCategoriesDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetCategoriesDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = stringResource(R.string.reset_categories_dialog_title),
+                    fontWeight = FontWeight.Black,
+                    fontFamily = OnestFamily,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.reset_categories_dialog_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        hapticHelper.performDestructiveWarning()
+                        viewModel.resetCategories()
+                        showResetCategoriesDialog = false
+                    },
+                    shape = PillShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(
+                        text = stringResource(R.string.reset_categories_action),
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onError,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetCategoriesDialog = false }) {
+                    Text(
+                        text = stringResource(R.string.cancel_action),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        )
+    }
 }
 
 /**
@@ -1216,7 +1350,7 @@ private fun M3SwipeableCategoryRow(
     isDragging: Boolean = false,
     dragOffsetY: Float = 0f,
     onStartDrag: () -> Unit = {},
-    onDrag: (Float) -> Unit = {},
+    onDrag: (deltaY: Float, pointerWindowY: Float) -> Unit = { _, _ -> },
     onEndDrag: () -> Unit = {},
     onCancelDrag: () -> Unit = {},
     onToggleReveal: () -> Unit,
@@ -1384,8 +1518,10 @@ private fun M3SwipeableCategoryRow(
                 }
 
                 // Solid background zone next to drag handle (=) that covers the text cleanly on swipe
+                var dragHandleCoordinates by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
                 Box(
                     modifier = Modifier
+                        .onGloballyPositioned { dragHandleCoordinates = it }
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                         .padding(start = 12.dp)
                         .size(40.dp)
@@ -1394,7 +1530,8 @@ private fun M3SwipeableCategoryRow(
                                 onDragStart = { onStartDrag() },
                                 onDrag = { change, dragAmount ->
                                     change.consume()
-                                    onDrag(dragAmount.y)
+                                    val windowY = dragHandleCoordinates?.localToWindow(change.position)?.y ?: 0f
+                                    onDrag(dragAmount.y, windowY)
                                 },
                                 onDragEnd = { onEndDrag() },
                                 onDragCancel = { onCancelDrag() }

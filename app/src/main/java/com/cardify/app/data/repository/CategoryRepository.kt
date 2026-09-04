@@ -31,4 +31,9 @@ class CategoryRepository(
     suspend fun deleteCategory(categoryId: Long) {
         categoryDao.deleteCategoryById(categoryId)
     }
+
+    suspend fun resetToDefaultCategories() {
+        categoryDao.deleteAllCategories()
+        com.cardify.app.data.local.CardDatabase.populateDefaultCategories(categoryDao)
+    }
 }

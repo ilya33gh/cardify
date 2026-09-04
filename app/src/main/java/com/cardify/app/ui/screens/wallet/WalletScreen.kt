@@ -53,6 +53,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -904,14 +905,19 @@ fun WalletScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left Pill Container: Match CardDetailSheet style (height 68.dp, PillShape, secondaryContainer 0.75 alpha)
+                val toolbarSolidColor = MaterialTheme.colorScheme.secondaryContainer
+                    .copy(alpha = 0.75f)
+                    .compositeOver(MaterialTheme.colorScheme.surfaceContainer)
+
+                // Left Pill Container: Match CardDetailSheet style (height 68.dp, PillShape, opaque solid with exact composite shade)
                 Surface(
                     modifier = Modifier
                         .weight(1f)
                         .height(68.dp),
                     shape = PillShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+                    color = toolbarSolidColor,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shadowElevation = 8.dp,
                     tonalElevation = 1.dp
                 ) {
                     Row(
@@ -1016,8 +1022,9 @@ fun WalletScreen(
                     enabled = hasSelection,
                     modifier = Modifier.size(68.dp),
                     shape = RoundedCornerShape(24.dp),
-                    color = if (hasSelection) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+                    color = if (hasSelection) MaterialTheme.colorScheme.errorContainer else toolbarSolidColor,
                     contentColor = if (hasSelection) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f),
+                    shadowElevation = 8.dp,
                     tonalElevation = 2.dp
                 ) {
                     Box(

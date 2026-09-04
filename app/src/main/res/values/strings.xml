@@ -98,6 +98,10 @@
     <string name="import_json_subtitle">Восстановить карты из файла</string>
     <string name="categories_section_title">Категории карт</string>
     <string name="add_category_action">Добавить</string>
+    <string name="reset_categories_action">Сброс</string>
+    <string name="reset_categories_dialog_title">Сбросить категории?</string>
+    <string name="reset_categories_dialog_message">Все категории будут возвращены к стандартным значениям. Ваши созданные категории будут удалены.</string>
+    <string name="categories_reset_toast">Категории сброшены к стандартным</string>
     <string name="new_category_title">Новая категория</string>
     <string name="category_name_label">Название</string>
     <string name="category_icon_label">Иконка</string>

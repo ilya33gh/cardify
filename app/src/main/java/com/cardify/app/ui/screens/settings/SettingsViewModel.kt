@@ -180,6 +180,13 @@ class SettingsViewModel(
         }
     }
 
+    fun resetCategories() {
+        viewModelScope.launch {
+            categoryRepository.resetToDefaultCategories()
+            setMessage(R.string.categories_reset_toast)
+        }
+    }
+
     fun exportBackup(uri: Uri) {
         viewModelScope.launch {
             _isExporting.value = true
