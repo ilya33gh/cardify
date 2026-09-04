@@ -102,6 +102,8 @@ fun SettingsScreen(
     var showResetCategoriesDialog by remember { mutableStateOf(false) }
     var showImportLinkDialog by remember { mutableStateOf(false) }
     var showExportBottomSheet by remember { mutableStateOf(false) }
+    var showAiProviderBottomSheet by remember { mutableStateOf(false) }
+    var showAiModelBottomSheet by remember { mutableStateOf(false) }
     var categoryToEdit by remember { mutableStateOf<CardCategory?>(null) }
     var categoryToDelete by remember { mutableStateOf<CardCategory?>(null) }
     var revealedCategoryId by remember { mutableStateOf<Long?>(null) }
@@ -668,43 +670,119 @@ fun SettingsScreen(
                                 .padding(top = 2.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            // Provider Switcher Block
+                            // 1. AI Provider Row (Export/Import style)
                             Surface(
+                                onClick = {
+                                    hapticHelper.performClick()
+                                    showAiProviderBottomSheet = true
+                                },
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 border = null,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Text(
-                                        text = stringResource(R.string.ai_provider_title),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    val providerItems = remember {
-                                        listOf(
-                                            SegmentItem(AiProvider.GEMINI, "Gemini", Icons.Rounded.AutoAwesome),
-                                            SegmentItem(AiProvider.OPENAI, "OpenAI", Icons.Rounded.SmartToy),
-                                            SegmentItem(AiProvider.OPENROUTER, "Router", Icons.Rounded.Hub)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Rounded.Hub, contentDescription = null, modifier = Modifier.size(22.dp))
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.ai_provider_title),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 16.sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = when (uiState.aiProvider) {
+                                                AiProvider.GEMINI -> stringResource(R.string.ai_provider_gemini)
+                                                AiProvider.OPENAI -> stringResource(R.string.ai_provider_openai)
+                                                AiProvider.OPENROUTER -> stringResource(R.string.ai_provider_openrouter)
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    M3SettingsSegmentedSwitcher(
-                                        items = providerItems,
-                                        selectedValue = uiState.aiProvider,
-                                        showLabels = true,
-                                        onSelect = { provider ->
-                                            if (provider == AiProvider.GEMINI) {
-                                                viewModel.setAiProvider(context, provider)
-                                            } else {
-                                                Toast.makeText(context, context.getString(if (provider == AiProvider.OPENAI) R.string.ai_provider_openai else R.string.ai_provider_openrouter), Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                     )
                                 }
                             }
 
-                            // API Key Block
+                            // 2. AI Model Row (Export/Import style)
+                            Surface(
+                                onClick = {
+                                    hapticHelper.performClick()
+                                    showAiModelBottomSheet = true
+                                },
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                border = null,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(22.dp))
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.ai_model_title),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 16.sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = AiSettingsHelper.getModelDisplayName(uiState.aiModel),
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                    )
+                                }
+                            }
+
+                            // 3. API Key Block
                             var isKeyVisible by remember { mutableStateOf(false) }
                             val clipboardManager = LocalClipboardManager.current
 
@@ -722,8 +800,11 @@ fun SettingsScreen(
                                     ) {
                                         Text(
                                             text = stringResource(R.string.ai_api_key_title),
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.primary
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 16.sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                         // Link to get API key
                                         TextButton(
@@ -750,7 +831,7 @@ fun SettingsScreen(
                                         }
                                     }
 
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Spacer(modifier = Modifier.height(10.dp))
 
                                     OutlinedTextField(
                                         value = uiState.aiApiKey,
@@ -801,39 +882,6 @@ fun SettingsScreen(
                                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                         ),
                                         modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-
-                            // Model Selection Block
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                border = null,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Text(
-                                        text = stringResource(R.string.ai_model_title),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    val modelItems = remember {
-                                        listOf(
-                                            SegmentItem("gemini-2.0-flash", "2.0 Flash", Icons.Rounded.Bolt),
-                                            SegmentItem("gemini-1.5-flash", "1.5 Flash", Icons.Rounded.Speed),
-                                            SegmentItem("gemini-1.5-pro", "1.5 Pro", Icons.Rounded.Psychology)
-                                        )
-                                    }
-                                    M3SettingsSegmentedSwitcher(
-                                        items = modelItems,
-                                        selectedValue = uiState.aiModel,
-                                        showLabels = true,
-                                        onSelect = { model ->
-                                            viewModel.setAiModel(context, model)
-                                            viewModel.clearAiTestResult()
-                                        }
                                     )
                                 }
                             }
@@ -1430,6 +1478,29 @@ fun SettingsScreen(
             onSelectLink = {
                 showImportBottomSheet = false
                 showImportLinkDialog = true
+            }
+        )
+    }
+
+    if (showAiProviderBottomSheet) {
+        AiProviderBottomSheet(
+            currentProvider = uiState.aiProvider,
+            onDismiss = { showAiProviderBottomSheet = false },
+            onSelectProvider = { provider ->
+                showAiProviderBottomSheet = false
+                viewModel.setAiProvider(context, provider)
+            }
+        )
+    }
+
+    if (showAiModelBottomSheet) {
+        AiModelBottomSheet(
+            currentModel = uiState.aiModel,
+            onDismiss = { showAiModelBottomSheet = false },
+            onSelectModel = { model ->
+                showAiModelBottomSheet = false
+                viewModel.setAiModel(context, model)
+                viewModel.clearAiTestResult()
             }
         )
     }
@@ -2507,6 +2578,369 @@ private fun ExportSourceBottomSheet(
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AiProviderBottomSheet(
+    currentProvider: AiProvider,
+    onDismiss: () -> Unit,
+    onSelectProvider: (AiProvider) -> Unit
+) {
+    val hapticHelper = rememberHapticHelper()
+    val context = LocalContext.current
+    val isDark = isSystemInDarkTheme()
+    val isOled = MaterialTheme.colorScheme.surface == Color.Black
+
+    val bottomSheetContainerColor = when {
+        isOled -> Color.Black
+        isDark -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = BottomSheetTopShape,
+        containerColor = bottomSheetContainerColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 620.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 4.dp, bottom = 32.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.ai_provider_sheet_title),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = OnestFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // 1. Google Gemini (Top item)
+                val isGemini = currentProvider == AiProvider.GEMINI
+                Surface(
+                    onClick = {
+                        hapticHelper.performClick()
+                        onSelectProvider(AiProvider.GEMINI)
+                    },
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isGemini) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = if (isGemini) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.ai_provider_gemini),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = OnestFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.ai_provider_gemini_subtitle),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (isGemini) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 2. OpenAI (Middle item)
+                Surface(
+                    onClick = {
+                        hapticHelper.performClick()
+                        Toast.makeText(context, context.getString(R.string.ai_provider_openai_subtitle), Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.SmartToy, contentDescription = null, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.ai_provider_openai),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = OnestFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.ai_provider_openai_subtitle),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.padding(start = 8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ai_coming_soon_badge),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 3. OpenRouter (Bottom item)
+                Surface(
+                    onClick = {
+                        hapticHelper.performClick()
+                        Toast.makeText(context, context.getString(R.string.ai_provider_openrouter_subtitle), Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Hub, contentDescription = null, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.ai_provider_openrouter),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = OnestFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.ai_provider_openrouter_subtitle),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.padding(start = 8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ai_coming_soon_badge),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AiModelBottomSheet(
+    currentModel: String,
+    onDismiss: () -> Unit,
+    onSelectModel: (String) -> Unit
+) {
+    val hapticHelper = rememberHapticHelper()
+    val isDark = isSystemInDarkTheme()
+    val isOled = MaterialTheme.colorScheme.surface == Color.Black
+
+    val bottomSheetContainerColor = when {
+        isOled -> Color.Black
+        isDark -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+
+    data class ModelItem(
+        val id: String,
+        val displayName: String,
+        val subtitleRes: Int,
+        val icon: androidx.compose.ui.graphics.vector.ImageVector
+    )
+
+    val models = remember {
+        listOf(
+            ModelItem("gemini-2.0-flash", "Gemini 2.0 Flash", R.string.ai_model_2_0_flash_subtitle, Icons.Rounded.Bolt),
+            ModelItem("gemini-2.0-flash-lite", "Gemini 2.0 Flash Lite", R.string.ai_model_2_0_flash_lite_subtitle, Icons.Rounded.Speed),
+            ModelItem("gemini-3.7-flash", "Gemini 3.7 Flash", R.string.ai_model_3_7_flash_subtitle, Icons.Rounded.AutoAwesome),
+            ModelItem("gemini-3.8-flash", "Gemini 3.8 Flash", R.string.ai_model_3_8_flash_subtitle, Icons.Rounded.AutoAwesome),
+            ModelItem("gemini-1.5-flash", "Gemini 1.5 Flash", R.string.ai_model_1_5_flash_subtitle, Icons.Rounded.Bolt),
+            ModelItem("gemini-1.5-pro", "Gemini 1.5 Pro", R.string.ai_model_1_5_pro_subtitle, Icons.Rounded.Psychology)
+        )
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = BottomSheetTopShape,
+        containerColor = bottomSheetContainerColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 620.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 4.dp, bottom = 32.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.ai_model_sheet_title),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = OnestFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                models.forEachIndexed { index, item ->
+                    val isSelected = currentModel == item.id
+                    val shape = when {
+                        models.size == 1 -> RoundedCornerShape(24.dp)
+                        index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+                        index == models.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+                        else -> RoundedCornerShape(6.dp)
+                    }
+
+                    Surface(
+                        onClick = {
+                            hapticHelper.performClick()
+                            onSelectModel(item.id)
+                        },
+                        shape = shape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(item.icon, contentDescription = null, modifier = Modifier.size(22.dp))
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.displayName,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = OnestFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(item.subtitleRes),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

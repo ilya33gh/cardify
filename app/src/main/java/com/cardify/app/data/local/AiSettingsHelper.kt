@@ -32,9 +32,22 @@ object AiSettingsHelper {
     const val DEFAULT_GEMINI_MODEL = "gemini-2.0-flash"
     val SUPPORTED_GEMINI_MODELS = listOf(
         "gemini-2.0-flash",
+        "gemini-2.0-flash-lite",
+        "gemini-3.7-flash",
+        "gemini-3.8-flash",
         "gemini-1.5-flash",
         "gemini-1.5-pro"
     )
+
+    fun getModelDisplayName(modelId: String): String = when (modelId) {
+        "gemini-2.0-flash" -> "Gemini 2.0 Flash"
+        "gemini-2.0-flash-lite" -> "Gemini 2.0 Flash Lite"
+        "gemini-3.7-flash" -> "Gemini 3.7 Flash"
+        "gemini-3.8-flash" -> "Gemini 3.8 Flash"
+        "gemini-1.5-flash" -> "Gemini 1.5 Flash"
+        "gemini-1.5-pro" -> "Gemini 1.5 Pro"
+        else -> modelId
+    }
 
     private val _isAiEnabled = MutableStateFlow(false)
     val isAiEnabled: StateFlow<Boolean> = _isAiEnabled.asStateFlow()
@@ -83,7 +96,7 @@ object AiSettingsHelper {
     }
 
     /**
-     * Lightweight test connection call to verify Gemini API key validity and model accessibility
+     * Test connection to verify Gemini API key validity and model accessibility
      */
     suspend fun testGeminiConnection(key: String, model: String): Result<String> = withContext(Dispatchers.IO) {
         val cleanKey = key.trim()
@@ -93,12 +106,13 @@ object AiSettingsHelper {
 
         var connection: HttpURLConnection? = null
         try {
-            val urlString = "https://generativelanguage.googleapis.com/v1beta/models/$model?key=$cleanKey"
+            // Check API key validity via the Google Generative Language models endpoint
+            val urlString = "https://generativelanguage.googleapis.com/v1beta/models?key=$cleanKey"
             val url = URL(urlString)
             connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 10000
-                readTimeout = 10000
+                connectTimeout = 12000
+                readTimeout = 12000
                 setRequestProperty("Content-Type", "application/json")
             }
 
@@ -107,8 +121,21 @@ object AiSettingsHelper {
                 val reader = BufferedReader(InputStreamReader(connection.inputStream))
                 val response = reader.use { it.readText() }
                 val json = JSONObject(response)
-                val displayName = json.optString("displayName", model)
-                Result.success(displayName)
+                val modelsArray = json.optJSONArray("models")
+
+                var matchedDisplayName: String? = null
+                if (modelsArray != null) {
+                    for (i in 0 until modelsArray.length()) {
+                        val m = modelsArray.optJSONObject(i) ?: continue
+                        val name = m.optString("name", "")
+                        if (name.endsWith("/$model") || name == model) {
+                            matchedDisplayName = m.optString("displayName", getModelDisplayName(model))
+                            break
+                        }
+                    }
+                }
+
+                Result.success(matchedDisplayName ?: getModelDisplayName(model))
             } else {
                 val errorStream = connection.errorStream
                 val errorResponse = errorStream?.bufferedReader()?.use { it.readText() } ?: ""
@@ -120,6 +147,10 @@ object AiSettingsHelper {
                 }
                 Result.failure(Exception(errorMessage))
             }
+        } catch (e: java.net.UnknownHostException) {
+            Result.failure(Exception("No internet connection or host unreachable"))
+        } catch (e: java.net.SocketTimeoutException) {
+            Result.failure(Exception("Connection timed out"))
         } catch (e: Exception) {
             Result.failure(e)
         } finally {

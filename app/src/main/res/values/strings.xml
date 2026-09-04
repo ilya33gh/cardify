@@ -200,6 +200,18 @@
     <string name="ai_privacy_note">Фотографии карт отправляются в Google Gemini только при использовании функции автозаполнения. Штрихкод распознаётся локально.</string>
     <string name="ai_autofill_fab_label">Автозаполнение</string>
     <string name="ai_provider_gemini">Google Gemini</string>
-    <string name="ai_provider_openai">OpenAI (Скоро)</string>
-    <string name="ai_provider_openrouter">OpenRouter (Скоро)</string>
+    <string name="ai_provider_openai">OpenAI</string>
+    <string name="ai_provider_openrouter">OpenRouter</string>
+    <string name="ai_provider_sheet_title">Провайдер нейросети</string>
+    <string name="ai_provider_gemini_subtitle">Рекомендуется • Быстрый и умный мультимодальный AI</string>
+    <string name="ai_provider_openai_subtitle">Будет доступно в следующем обновлении</string>
+    <string name="ai_provider_openrouter_subtitle">Будет доступно в следующем обновлении</string>
+    <string name="ai_model_sheet_title">Выберите модель Gemini</string>
+    <string name="ai_coming_soon_badge">Скоро</string>
+    <string name="ai_model_2_0_flash_subtitle">Рекомендуется • Быстрая и умная модель нового поколения</string>
+    <string name="ai_model_2_0_flash_lite_subtitle">Максимальная скорость и экономичность</string>
+    <string name="ai_model_3_7_flash_subtitle">Новейшая гибридная модель с поддержкой рассуждений</string>
+    <string name="ai_model_3_8_flash_subtitle">Экспериментальная модель нового поколения</string>
+    <string name="ai_model_1_5_flash_subtitle">Проверенная и стабильная рабочая модель</string>
+    <string name="ai_model_1_5_pro_subtitle">Максимальное качество и глубокий контекст</string>
 </resources>

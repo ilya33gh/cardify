@@ -200,6 +200,18 @@
     <string name="ai_privacy_note">Card photos are sent to Google Gemini only during autofill. Barcodes are scanned locally.</string>
     <string name="ai_autofill_fab_label">AI Autofill</string>
     <string name="ai_provider_gemini">Google Gemini</string>
-    <string name="ai_provider_openai">OpenAI (Coming soon)</string>
-    <string name="ai_provider_openrouter">OpenRouter (Coming soon)</string>
+    <string name="ai_provider_openai">OpenAI</string>
+    <string name="ai_provider_openrouter">OpenRouter</string>
+    <string name="ai_provider_sheet_title">AI Provider</string>
+    <string name="ai_provider_gemini_subtitle">Recommended • Fast and smart multimodal AI</string>
+    <string name="ai_provider_openai_subtitle">Will be available in a future update</string>
+    <string name="ai_provider_openrouter_subtitle">Will be available in a future update</string>
+    <string name="ai_model_sheet_title">Select Gemini Model</string>
+    <string name="ai_coming_soon_badge">Soon</string>
+    <string name="ai_model_2_0_flash_subtitle">Recommended • Next-gen fast and smart model</string>
+    <string name="ai_model_2_0_flash_lite_subtitle">Maximum speed and efficiency</string>
+    <string name="ai_model_3_7_flash_subtitle">Latest hybrid model with reasoning support</string>
+    <string name="ai_model_3_8_flash_subtitle">Experimental next-gen model</string>
+    <string name="ai_model_1_5_flash_subtitle">Proven, reliable and stable model</string>
+    <string name="ai_model_1_5_pro_subtitle">Maximum intelligence and complex reasoning</string>
 </resources>
