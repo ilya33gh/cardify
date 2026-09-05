@@ -283,54 +283,84 @@ object CardSearchHelper {
     )
 
     data class ConceptInfo(
-        val displayName: String,
+        val displayNameRu: String,
+        val displayNameEn: String,
         val queryKeywords: List<String>,
         val categoryKeywords: List<String>,
         val brandKeywords: List<String>
-    )
+    ) {
+        val displayName: String
+            get() = if (java.util.Locale.getDefault().language.equals("ru", ignoreCase = true)) {
+                displayNameRu
+            } else {
+                displayNameEn
+            }
+    }
 
     private val SEMANTIC_CONCEPTS: List<ConceptInfo> = listOf(
         ConceptInfo(
-            displayName = "Продукты и супермаркеты",
+            displayNameRu = "Продукты и супермаркеты",
+            displayNameEn = "Groceries & Supermarkets",
             queryKeywords = listOf(
+                // Russian
                 "продукты", "еда", "супермаркет", "супермаркеты", "бакалея", "гастроном",
                 "поесть", "кушать", "покушать", "пища", "мясо", "рыба", "молоко", "хлеб",
                 "сыр", "овощи", "фрукты", "сладости", "напитки", "колбаса", "пекарня",
-                "магазин продуктов", "продуктовый"
+                "магазин продуктов", "продуктовый",
+                // English & Foreign
+                "groceries", "grocery", "food", "supermarket", "supermarkets", "market",
+                "markets", "hypermarket", "bakery", "meat", "fish", "milk", "cheese",
+                "bread", "fruit", "fruits", "vegetables", "drinks", "beverages", "snacks",
+                "sweets", "eating", "eat", "convenience store", "store", "lebensmittel"
             ),
-            categoryKeywords = listOf("продукты", "супермаркеты", "еда", "магазины"),
+            categoryKeywords = listOf("продукты", "супермаркеты", "еда", "магазины", "groceries", "supermarket", "food"),
             brandKeywords = listOf(
                 "пятерочка", "пятерочка", "перекресток", "магнит", "лента", "ашан", "spar",
                 "спар", "вкусвилл", "дикси", "о'кей", "окей", "самокат", "чижик", "азбука вкуса",
                 "глобус", "metro", "метро", "ярче", "верный", "мираторг", "бахетле", "красное&белое",
                 "красное белое", "кб", "бристоль", "fix price", "фикс прайс", "монетка", "мария-ра",
                 "светофор", "доброцен", "маяк", "табрис", "слата", "командор", "аллея", "реми",
-                "самбери", "да!", "виктория", "атак", "eurospar", "евроспар"
+                "самбери", "да!", "виктория", "атак", "eurospar", "евроспар",
+                "walmart", "target", "costco", "aldi", "lidl", "trader joe's", "kroger", "tesco", "carrefour"
             )
         ),
         ConceptInfo(
-            displayName = "Аптеки и здоровье",
+            displayNameRu = "Аптеки и здоровье",
+            displayNameEn = "Pharmacy & Health",
             queryKeywords = listOf(
+                // Russian
                 "аптека", "аптеки", "лекарство", "лекарства", "таблетки", "медицина",
                 "здоровье", "витамины", "градусник", "капли", "спрей", "мазь", "бинты",
-                "пластырь", "болею", "рецепт", "фарма", "фармацевтика", "линзы", "оптика"
+                "пластырь", "болею", "рецепт", "фарма", "фармацевтика", "линзы", "оптика",
+                // English & Foreign
+                "pharmacy", "pharmacies", "drugstore", "drugstores", "medicine", "medicines",
+                "drugs", "pills", "health", "vitamins", "medical", "pharma", "first aid",
+                "drops", "optics", "bandage", "prescription", "wellness", "apotheke", "chemists"
             ),
-            categoryKeywords = listOf("аптеки", "здоровье", "медицина"),
+            categoryKeywords = listOf("аптеки", "здоровье", "медицина", "pharmacy", "health", "medicine", "wellness"),
             brandKeywords = listOf(
                 "ригла", "апрель", "здравсити", "планета здоровья", "горздрав", "еаптека",
                 "вита", "доктор столетов", "неофарм", "столички", "озерки", "36.6", "максавит",
-                "живика", "фармленд", "асна", "будь здоров", "самсон фарма"
+                "живика", "фармленд", "асна", "будь здоров", "самсон фарма",
+                "cvs", "walgreens", "boots", "rite aid"
             )
         ),
         ConceptInfo(
-            displayName = "Одежда и обувь",
+            displayNameRu = "Одежда и обувь",
+            displayNameEn = "Clothes & Shoes",
             queryKeywords = listOf(
+                // Russian
                 "одежда", "обувь", "вещи", "гардероб", "мода", "платье", "куртка", "джинсы",
                 "штаны", "брюки", "рубашка", "костюм", "пальто", "пуховик", "кроссовки",
                 "кеды", "ботинки", "туфли", "босоножки", "белье", "носки", "шапка", "шарф",
-                "свитер", "худи", "толстовка", "шорты", "юбка"
+                "свитер", "худи", "толстовка", "шорты", "юбка",
+                // English & Foreign
+                "clothes", "clothing", "apparel", "wear", "shoes", "footwear", "fashion",
+                "wardrobe", "dress", "jacket", "jeans", "pants", "trousers", "shirt",
+                "suit", "coat", "sneakers", "boots", "heels", "underwear", "socks",
+                "hoodie", "sweater", "shorts", "skirt", "outfit", "t-shirt", "kleidung"
             ),
-            categoryKeywords = listOf("одежда", "обувь", "одежда и обувь", "мода"),
+            categoryKeywords = listOf("одежда", "обувь", "одежда и обувь", "мода", "clothing", "clothes", "shoes", "fashion", "apparel"),
             brandKeywords = listOf(
                 "спортмастер", "zara", "h&m", "hm", "gloria jeans", "глория джинс", "lamoda",
                 "wildberries", "вайлдберриз", "вб", "ozon", "озон", "rendez-vous", "рандеву",
@@ -338,129 +368,185 @@ object CardSearchHelper {
                 "остин", "colin's", "колинс", "mango", "манго", "henderson", "хендерсон", "sela",
                 "села", "incity", "снежная королева", "эконика", "zolla", "finn flare", "твое",
                 "funday", "sinsay", "new yorker", "ecco", "geox", "calzedonia", "intimissimi",
-                "defacto", "lc waikiki"
+                "defacto", "lc waikiki", "nike", "adidas", "puma", "uniqlo", "gap", "levi's"
             )
         ),
         ConceptInfo(
-            displayName = "Косметика и парфюмерия",
+            displayNameRu = "Косметика и парфюмерия",
+            displayNameEn = "Cosmetics & Beauty",
             queryKeywords = listOf(
+                // Russian
                 "косметика", "парфюм", "парфюмерия", "духи", "красота", "макияж", "уход",
                 "крем", "помада", "тушь", "тени", "лак", "шампунь", "бальзам", "мыло",
-                "маникюр", "дезодорант", "сыворотка", "маска"
+                "маникюр", "дезодорант", "сыворотка", "маска",
+                // English & Foreign
+                "cosmetics", "perfume", "perfumery", "fragrance", "beauty", "makeup",
+                "skincare", "skin care", "care", "cream", "lipstick", "mascara", "shampoo",
+                "soap", "lotion", "serum", "haircare", "mask", "cologne", "parfum"
             ),
-            categoryKeywords = listOf("красота", "косметика", "парфюмерия"),
+            categoryKeywords = listOf("красота", "косметика", "парфюмерия", "beauty", "cosmetics", "perfume"),
             brandKeywords = listOf(
                 "золотое яблоко", "зя", "лэтуаль", "летуаль", "рив гош", "улыбка радуги",
                 "подружка", "иль де ботэ", "sephora", "yves rocher", "ив роше", "lush",
-                "the body shop", "mixit", "natura siberica", "магнит косметик"
+                "the body shop", "mixit", "natura siberica", "магнит косметик",
+                "ulta", "mac", "l'oreal", "loreal", "chanel", "dior"
             )
         ),
         ConceptInfo(
-            displayName = "Кафе и рестораны",
+            displayNameRu = "Кафе и рестораны",
+            displayNameEn = "Cafes & Restaurants",
             queryKeywords = listOf(
+                // Russian
                 "кафе", "ресторан", "рестораны", "фастфуд", "кофе", "кофейня", "пицца",
                 "бургер", "бургеры", "перекус", "обед", "ужин", "завтрак", "доставка еды",
-                "суши", "роллы", "шаурма", "чай", "десерт"
+                "суши", "роллы", "шаурма", "чай", "десерт",
+                // English & Foreign
+                "cafe", "coffee", "restaurant", "restaurants", "fastfood", "fast food",
+                "pizza", "burger", "burgers", "lunch", "dinner", "breakfast", "food delivery",
+                "sushi", "rolls", "tea", "dessert", "bakery", "snack", "dining", "meal", "coffee shop"
             ),
-            categoryKeywords = listOf("кафе", "рестораны", "кафе и рестораны", "фастфуд", "кофейни"),
+            categoryKeywords = listOf("кафе", "рестораны", "кафе и рестораны", "фастфуд", "кофейни", "cafe", "restaurant", "restaurants", "coffee", "fast food"),
             brandKeywords = listOf(
                 "додо", "вкусно — и точка", "вкусно и точка", "бургер кинг", "бк", "ростикс",
                 "кфс", "kfc", "шоколадница", "кофемания", "surf coffee", "cofix", "stars coffee",
                 "старбакс", "теремок", "папа джонс", "тануки", "якитория", "токио сити", "чайхона",
-                "буше", "цех85"
+                "буше", "цех85", "starbucks", "mcdonald's", "mcdonalds", "subway", "domino's", "pizza hut"
             )
         ),
         ConceptInfo(
-            displayName = "Электроника и техника",
+            displayNameRu = "Электроника и техника",
+            displayNameEn = "Electronics & Tech",
             queryKeywords = listOf(
+                // Russian
                 "электроника", "техника", "бытовая техника", "гаджеты", "телефон", "смартфон",
                 "ноутбук", "компьютер", "комп", "наушники", "телевизор", "холодильник",
-                "стиралка", "пылесос", "айфон", "iphone", "apple", "планшет", "монитор"
+                "стиралка", "пылесос", "айфон", "iphone", "apple", "планшет", "монитор",
+                // English & Foreign
+                "electronics", "tech", "technology", "gadgets", "gadget", "phone", "smartphone",
+                "laptop", "computer", "pc", "headphones", "tv", "refrigerator", "apple",
+                "iphone", "tablet", "monitor", "appliances", "home appliances", "audio", "camera"
             ),
-            categoryKeywords = listOf("электроника", "техника", "бытовая техника"),
+            categoryKeywords = listOf("электроника", "техника", "бытовая техника", "electronics", "tech", "gadgets", "appliances"),
             brandKeywords = listOf(
                 "dns", "днс", "мвидео", "м.видео", "эльдорадо", "ситилинк", "restore",
-                "re:store", "samsung", "самсунг", "xiaomi", "сяоми", "технопарк", "холодильник"
+                "re:store", "samsung", "самсунг", "xiaomi", "сяоми", "технопарк", "холодильник",
+                "best buy", "sony", "lg", "dell", "asus"
             )
         ),
         ConceptInfo(
-            displayName = "Дом и ремонт",
+            displayNameRu = "Дом и ремонт",
+            displayNameEn = "Home & DIY",
             queryKeywords = listOf(
+                // Russian
                 "строительство", "ремонт", "дом", "дача", "инструменты", "мебель",
                 "стройматериалы", "сад", "огород", "краска", "обои", "плитка", "сантехника",
-                "двери", "сверло", "молоток", "диван", "кровать", "шкаф", "матрас"
+                "двери", "сверло", "молоток", "диван", "кровать", "шкаф", "матрас",
+                // English & Foreign
+                "home", "diy", "repair", "tools", "furniture", "hardware", "renovation",
+                "interior", "garden", "construction", "paint", "drill", "hammer", "sofa",
+                "bed", "mattress", "decor", "home improvement"
             ),
-            categoryKeywords = listOf("дом", "ремонт", "дом и ремонт", "строительство", "мебель"),
+            categoryKeywords = listOf("дом", "ремонт", "дом и ремонт", "строительство", "мебель", "home", "diy", "furniture", "repair", "hardware"),
             brandKeywords = listOf(
                 "леруа", "леруа мерлен", "лемана", "лемана про", "оби", "obi", "петрович",
                 "hoff", "хофф", "икеа", "ikea", "castorama", "максидом", "бауцентр", "аскона",
-                "всеинструменты"
+                "всеинструменты", "home depot", "lowe's"
             )
         ),
         ConceptInfo(
-            displayName = "АЗС и авто",
+            displayNameRu = "АЗС и авто",
+            displayNameEn = "Gas Stations & Auto",
             queryKeywords = listOf(
+                // Russian
                 "авто", "бензин", "азс", "заправка", "топливо", "дизель", "машина",
-                "автозапчасти", "шины", "масло", "мойка", "газ"
+                "автозапчасти", "шины", "масло", "мойка", "газ",
+                // English & Foreign
+                "gas", "fuel", "gas station", "gasoline", "petrol", "car", "auto",
+                "automobile", "diesel", "oil", "car wash", "tires", "refuel", "automotive",
+                "tankstelle", "essence"
             ),
-            categoryKeywords = listOf("авто", "азс", "заправки", "транспорт"),
+            categoryKeywords = listOf("авто", "азс", "заправки", "транспорт", "gas", "fuel", "auto", "transport"),
             brandKeywords = listOf(
                 "лукойл", "газпромнефть", "газпром", "гпн", "роснефть", "татнефть",
-                "тебойл", "teboil", "shell", "нефтьмагистраль", "ека", "трасса", "башнефть"
+                "тебойл", "teboil", "shell", "нефтьмагистраль", "ека", "трасса", "башнефть",
+                "bp", "chevron", "exxon", "mobil", "total"
             )
         ),
         ConceptInfo(
-            displayName = "Спорт и фитнес",
+            displayNameRu = "Спорт и фитнес",
+            displayNameEn = "Sports & Fitness",
             queryKeywords = listOf(
+                // Russian
                 "спорт", "тренировки", "тренировка", "фитнес", "спортивное", "спортзал",
-                "бассейн", "гантели", "тренажеры", "бег"
+                "бассейн", "гантели", "тренажеры", "бег",
+                // English & Foreign
+                "sport", "sports", "fitness", "gym", "training", "workout", "pool",
+                "running", "athletics", "exercise", "weights"
             ),
-            categoryKeywords = listOf("спорт", "спортивные товары", "фитнес"),
+            categoryKeywords = listOf("спорт", "спортивные товары", "фитнес", "sport", "sports", "fitness"),
             brandKeywords = listOf(
                 "спортмастер", "декатлон", "decathlon", "fitness house", "world class",
                 "ddx", "street beat", "кант", "триал-спорт"
             )
         ),
         ConceptInfo(
-            displayName = "Книги и хобби",
+            displayNameRu = "Книги и хобби",
+            displayNameEn = "Books & Hobbies",
             queryKeywords = listOf(
+                // Russian
                 "книги", "канцелярия", "учеба", "чтение", "тетради", "ручки", "хобби",
-                "настолки", "настольные игры", "игры", "творчество"
+                "настолки", "настольные игры", "игры", "творчество",
+                // English & Foreign
+                "books", "book", "stationery", "hobby", "reading", "manga", "comics",
+                "games", "board games", "crafts", "art"
             ),
-            categoryKeywords = listOf("книги", "хобби", "канцелярия"),
+            categoryKeywords = listOf("книги", "хобби", "канцелярия", "books", "hobby"),
             brandKeywords = listOf(
                 "читай-город", "читай город", "буквоед", "московский дом книги", "лабиринт",
-                "комус", "леонардо", "hobby games"
+                "комус", "леонардо", "hobby games", "barnes & noble"
             )
         ),
         ConceptInfo(
-            displayName = "Детские товары",
+            displayNameRu = "Детские товары",
+            displayNameEn = "Kids & Toys",
             queryKeywords = listOf(
-                "дети", "детское", "игрушки", "малыш", "коляски", "подгузники", "детская одежда", "лего"
+                // Russian
+                "дети", "детское", "игрушки", "малыш", "коляски", "подгузники", "детская одежда", "лего",
+                // English & Foreign
+                "kids", "children", "baby", "toys", "toddler", "diapers", "stroller", "lego"
             ),
-            categoryKeywords = listOf("детские товары", "детское", "игрушки"),
+            categoryKeywords = listOf("детские товары", "детское", "игрушки", "kids", "children", "baby", "toys"),
             brandKeywords = listOf(
                 "детский мир", "детмир", "кораблик", "дочки-сыночки", "toy.ru"
             )
         ),
         ConceptInfo(
-            displayName = "Зоотовары",
+            displayNameRu = "Зоотовары",
+            displayNameEn = "Pets & Animals",
             queryKeywords = listOf(
-                "питомцы", "животные", "зоо", "зоомагазин", "кошка", "собака", "кот", "корм"
+                // Russian
+                "питомцы", "животные", "зоо", "зоомагазин", "кошка", "собака", "кот", "корм",
+                // English & Foreign
+                "pets", "pet", "dog", "cat", "vet", "pet food", "animals", "puppy", "kitten", "aquarium"
             ),
-            categoryKeywords = listOf("зоотовары", "питомцы", "животные"),
+            categoryKeywords = listOf("зоотовары", "питомцы", "животные", "pets", "animals"),
             brandKeywords = listOf(
-                "четыре лапы", "4 лапы", "бетховен", "лемуррр", "заповедник"
+                "четыре лапы", "4 лапы", "бетховен", "лемуррр", "заповедник", "petco", "petsmart"
             )
         ),
         ConceptInfo(
-            displayName = "Банки и финансы",
+            displayNameRu = "Банки и финансы",
+            displayNameEn = "Banking & Finance",
             queryKeywords = listOf(
-                "банк", "банки", "деньги", "карта", "кредит", "финансы", "вклад", "кешбэк", "кэшбэк"
+                // Russian
+                "банк", "банки", "деньги", "карта", "кредит", "финансы", "вклад", "кешбэк", "кэшбэк",
+                // English & Foreign
+                "bank", "banks", "money", "card", "credit", "finance", "cashback", "banking"
             ),
-            categoryKeywords = listOf("финансы", "банки"),
+            categoryKeywords = listOf("финансы", "банки", "bank", "finance"),
             brandKeywords = listOf(
-                "сбер", "сбербанк", "т-банк", "тинькофф", "альфа-банк", "втб", "совкомбанк"
+                "сбер", "сбербанк", "т-банк", "тинькофф", "альфа-банк", "втб", "совкомбанк",
+                "revolut", "chase", "paypal"
             )
         )
     )
@@ -584,10 +670,11 @@ object CardSearchHelper {
                     val isFuzzyMatch = (maxLen <= 5 && dist <= 1) || (maxLen > 5 && dist <= 2)
                     if (isFuzzyMatch) {
                         val score = 700 + (if (card.isFavorite) 10 else 0)
+                        val isRu = java.util.Locale.getDefault().language == "ru"
                         results.add(
                             SearchMatchResult(
                                 card = card,
-                                matchReason = "Похоже на «${card.title}»",
+                                matchReason = if (isRu) "Похоже на «${card.title}»" else "Similar to \"${card.title}\"",
                                 isAiMatch = true,
                                 score = score
                             )
@@ -646,13 +733,25 @@ object CardSearchHelper {
                 cardsJsonArray.put(obj)
             }
 
+            val isRu = java.util.Locale.getDefault().language == "ru"
             val prompt = """
                 User query: "$query".
                 Cards:
                 $cardsJsonArray
-                
-                Identify loyalty cards that logically match the user query (by category, brand synonym, slang, or goods sold).
-                Return ONLY a JSON array of objects: [{"id": <id>, "reason": "<short 1-3 word reason in Russian>"}]
+
+                Task:
+                Identify loyalty cards that logically match the user query (by category, brand synonym, goods/services sold, slang, or translation).
+                IMPORTANT: The query may be in ANY language (e.g. English, Russian, Spanish, etc.) and cards may have titles or categories in Russian or other languages.
+                Perform cross-lingual semantic matching. For example:
+                - "groceries", "food", "supermarket" matches stores like "Пятёрочка", "Перекрёсток", "ВкусВилл", "Ашан", "Магнит".
+                - "gas", "fuel", "petrol" matches gas stations like "Лукойл", "Газпромнефть", "Роснефть", "Татнефть".
+                - "clothes", "apparel", "shoes", "fashion" matches fashion stores like "Спортмастер", "Gloria Jeans", "Zara".
+                - "pharmacy", "medicine", "drugs" matches pharmacies like "Аптека", "Ригла", "Здравсити", "Планета Здоровья".
+                - "coffee", "cafe", "food delivery", "restaurant" matches "Додо", "Вкусно и точка", "Шоколадница", "Бургер Кинг".
+
+                Return ONLY a JSON array of objects:
+                [{"id": <id>, "reason": "<short 1-3 word reason in ${if (isRu) "Russian" else "English"}>"}]
+                If no cards match, return empty array [].
             """.trimIndent()
 
             val requestJson = JSONObject().apply {
@@ -689,10 +788,11 @@ object CardSearchHelper {
                 val cleanJson = text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
                 val resultArray = JSONArray(cleanJson)
                 val map = mutableMapOf<Long, String>()
+                val fallbackReason = if (isRu) "ИИ совпадение" else "AI match"
                 for (i in 0 until resultArray.length()) {
                     val item = resultArray.getJSONObject(i)
                     val id = item.optLong("id")
-                    val reason = item.optString("reason", "ИИ совпадение")
+                    val reason = item.optString("reason", fallbackReason)
                     if (id != 0L) {
                         map[id] = reason
                     }

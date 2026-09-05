@@ -168,14 +168,14 @@ fun SearchScreen(
 
     val quickSuggestionChips = remember {
         listOf(
-            "Продукты" to "продукты",
-            "Аптеки" to "аптека",
-            "Кафе и еда" to "кафе",
-            "Одежда" to "одежда",
-            "Косметика" to "косметика",
-            "Заправки" to "заправка",
-            "Ремонт" to "ремонт",
-            "Техника" to "техника"
+            R.string.ai_search_chip_groceries,
+            R.string.ai_search_chip_pharmacy,
+            R.string.ai_search_chip_cafe,
+            R.string.ai_search_chip_clothes,
+            R.string.ai_search_chip_cosmetics,
+            R.string.ai_search_chip_gas,
+            R.string.ai_search_chip_home,
+            R.string.ai_search_chip_tech
         )
     }
 
@@ -376,11 +376,12 @@ fun SearchScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        quickSuggestionChips.forEach { (label, term) ->
+                        quickSuggestionChips.forEach { chipRes ->
+                            val label = stringResource(chipRes)
                             Surface(
                                 onClick = {
                                     hapticHelper.performClick()
-                                    searchQuery = term
+                                    searchQuery = label.lowercase()
                                 },
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
