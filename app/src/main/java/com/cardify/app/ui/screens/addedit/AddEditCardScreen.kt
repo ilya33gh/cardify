@@ -40,6 +40,7 @@ import com.cardify.app.data.local.entities.BarcodeFormatEnum
 import com.cardify.app.domain.model.CardColorPalette
 import com.cardify.app.ui.components.AnimatedFavoriteIconButton
 import com.cardify.app.ui.components.BarcodeDisplay
+import com.cardify.app.ui.components.CategorySelectorRow
 import com.cardify.app.ui.components.ColorPickerRow
 import com.cardify.app.ui.components.GooglePillChip
 import com.cardify.app.ui.components.M3ExpressiveCollapsingHeader
@@ -405,26 +406,11 @@ private fun CardFormInputs(
         softWrap = false
     )
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        uiState.categories.forEach { category ->
-            val isSelected = uiState.selectedCategoryId == category.id
-            val localizedRes = getLocalizedCategoryRes(category.name)
-            val displayName = if (localizedRes != null) stringResource(localizedRes) else category.name
-
-            GooglePillChip(
-                isSelected = isSelected,
-                onClick = { viewModel.onCategorySelected(if (isSelected) null else category.id) },
-                label = displayName,
-                icon = getCategoryIcon(category.iconName)
-            )
-        }
-    }
+    CategorySelectorRow(
+        categories = uiState.categories,
+        selectedCategoryId = uiState.selectedCategoryId,
+        onSelectCategory = { viewModel.onCategorySelected(it) }
+    )
 
     // Card Color Palette Picker
     Text(

@@ -1341,6 +1341,121 @@ fun CategoryFilterRow(
     }
 }
 
+/**
+ * Category Selector Row for Add/Edit screen with fluid non-linear auto-centering animation
+ */
+@Composable
+fun CategorySelectorRow(
+    categories: List<CardCategory>,
+    selectedCategoryId: Long?,
+    onSelectCategory: (Long?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val itemSizes = remember { mutableMapOf<Int, Int>() }
+    val spacingPx = with(density) { 8.dp.toPx() }
+    val defaultItemWidthPx = with(density) { 96.dp.toPx() }
+
+    val selectedIndex = remember(categories, selectedCategoryId) {
+        categories.indexOfFirst { it.id == selectedCategoryId }
+    }
+
+    // Keep item sizes updated as items become visible
+    LaunchedEffect(listState.layoutInfo.visibleItemsInfo) {
+        listState.layoutInfo.visibleItemsInfo.forEach { item ->
+            itemSizes[item.index] = item.size
+        }
+    }
+
+    // Smooth non-linear scrolling with fluid acceleration and deceleration (~320ms)
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex < 0) return@LaunchedEffect
+
+        val layoutInfo = listState.layoutInfo
+        val viewportWidth = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat()
+        if (viewportWidth <= 0f) return@LaunchedEffect
+
+        val viewportCenter = layoutInfo.viewportStartOffset + viewportWidth / 2f
+        val visibleItem = layoutInfo.visibleItemsInfo.find { it.index == selectedIndex }
+
+        val delta: Float = if (visibleItem != null) {
+            val itemCenter = visibleItem.offset + visibleItem.size / 2f
+            itemCenter - viewportCenter
+        } else {
+            val avgSize = if (itemSizes.isNotEmpty()) itemSizes.values.average().toFloat() else defaultItemWidthPx
+            fun getWidth(idx: Int): Float = (itemSizes[idx]?.toFloat() ?: avgSize)
+
+            // Content coordinate of target item center
+            var targetCenter = 0f
+            for (i in 0 until selectedIndex) {
+                targetCenter += getWidth(i) + spacingPx
+            }
+            targetCenter += getWidth(selectedIndex) / 2f
+
+            // Content coordinate of current viewport center
+            val firstIndex = listState.firstVisibleItemIndex
+            var currentContentStart = 0f
+            for (i in 0 until firstIndex) {
+                currentContentStart += getWidth(i) + spacingPx
+            }
+            currentContentStart += listState.firstVisibleItemScrollOffset
+            val currentCenter = currentContentStart + viewportWidth / 2f
+
+            targetCenter - currentCenter
+        }
+
+        if (kotlin.math.abs(delta) > 1f) {
+            listState.animateScrollBy(
+                value = delta,
+                animationSpec = tween(
+                    durationMillis = 320,
+                    easing = ExpressiveChipMovementEasing
+                )
+            )
+
+            // Fine sub-pixel adjustment once the item is settled into the visible viewport
+            val finalItem = listState.layoutInfo.visibleItemsInfo.find { it.index == selectedIndex }
+            if (finalItem != null) {
+                val finalViewportWidth = (listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).toFloat()
+                val finalViewportCenter = listState.layoutInfo.viewportStartOffset + finalViewportWidth / 2f
+                val finalItemCenter = finalItem.offset + finalItem.size / 2f
+                val finalDelta = finalItemCenter - finalViewportCenter
+                if (kotlin.math.abs(finalDelta) > 2f) {
+                    listState.animateScrollBy(
+                        value = finalDelta,
+                        animationSpec = tween(
+                            durationMillis = 120,
+                            easing = ExpressiveChipMovementEasing
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    LazyRow(
+        state = listState,
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        itemsIndexed(categories, key = { _, cat -> cat.id }) { index, category ->
+            val isSelected = selectedCategoryId == category.id
+            val localizedRes = getLocalizedCategoryRes(category.name)
+            val displayName = if (localizedRes != null) stringResource(localizedRes) else category.name
+
+            GooglePillChip(
+                isSelected = isSelected,
+                onClick = { onSelectCategory(if (isSelected) null else category.id) },
+                label = displayName,
+                icon = getCategoryIcon(category.iconName),
+                modifier = Modifier.onSizeChanged { size -> itemSizes[index] = size.width }
+            )
+        }
+    }
+}
+
 @Composable
 fun GooglePillChip(
     isSelected: Boolean,
