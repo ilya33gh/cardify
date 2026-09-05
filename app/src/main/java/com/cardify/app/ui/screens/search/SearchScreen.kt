@@ -1,19 +1,24 @@
 package com.cardify.app.ui.screens.search
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -29,12 +34,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +58,8 @@ import com.cardify.app.ui.theme.GoogleSansFlexSlantedCount
 import com.cardify.app.ui.theme.InterFamily
 import com.cardify.app.ui.theme.MaterialThemeAdaptive
 import com.cardify.app.ui.theme.OnestFamily
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,35 +88,58 @@ fun SearchScreen(
 
     var geminiMatchedMap by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var isGeminiSearching by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    var geminiSearchJob by remember { mutableStateOf<Job?>(null) }
 
-    // Concurrently trigger Gemini query if user has AI enabled and is in AI search mode
-    LaunchedEffect(searchQuery, effectiveAiActive, isTokenSaverEnabled) {
-        val q = searchQuery.trim()
-        geminiMatchedMap = emptyMap()
+    val triggerAiSearch: (String) -> Unit = { rawQuery ->
+        val q = rawQuery.trim()
         val minLen = if (isTokenSaverEnabled) 3 else 2
         if (effectiveAiActive && q.length >= minLen) {
-            // Debounce input to prevent burning tokens on intermediate typing strokes
-            val debounceMs = if (isTokenSaverEnabled) 450L else 250L
-            kotlinx.coroutines.delay(debounceMs)
-
-            // In token saver mode: check if local engine already found confident matches
-            if (isTokenSaverEnabled) {
-                val localMatches = CardSearchHelper.searchAi(cards, q)
-                val hasConfidentMatch = localMatches.any { it.score >= 800 }
-                if (hasConfidentMatch) {
-                    // Confident local match found; save tokens by skipping remote LLM call
-                    isGeminiSearching = false
-                    return@LaunchedEffect
+            geminiSearchJob?.cancel()
+            geminiSearchJob = coroutineScope.launch {
+                // In token saver mode: check if local engine already found confident matches
+                if (isTokenSaverEnabled) {
+                    val localMatches = CardSearchHelper.searchAi(cards, q)
+                    val hasConfidentMatch = localMatches.any { it.score >= 800 }
+                    if (hasConfidentMatch) {
+                        isGeminiSearching = false
+                        return@launch
+                    }
                 }
-            }
 
-            isGeminiSearching = true
-            val aiResults = CardSearchHelper.queryGeminiSearch(q, cards)
-            geminiMatchedMap = aiResults
-            isGeminiSearching = false
-        } else {
+                isGeminiSearching = true
+                val aiResults = CardSearchHelper.queryGeminiSearch(q, cards)
+                geminiMatchedMap = aiResults
+                isGeminiSearching = false
+            }
+        }
+    }
+
+    // Clear remote AI results if AI mode is turned off
+    LaunchedEffect(effectiveAiActive) {
+        if (!effectiveAiActive) {
+            geminiSearchJob?.cancel()
+            geminiSearchJob = null
+            geminiMatchedMap = emptyMap()
             isGeminiSearching = false
         }
+    }
+
+    // Disappearing outline animation upon AI search activation
+    val aiActivationBorderAlpha = remember { Animatable(0f) }
+    var previousAiActive by remember { mutableStateOf(effectiveAiActive) }
+
+    LaunchedEffect(effectiveAiActive) {
+        if (effectiveAiActive && !previousAiActive) {
+            aiActivationBorderAlpha.snapTo(1f)
+            aiActivationBorderAlpha.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
+            )
+        } else if (!effectiveAiActive) {
+            aiActivationBorderAlpha.snapTo(0f)
+        }
+        previousAiActive = effectiveAiActive
     }
 
     // Filter cards using either standard comprehensive search or local/LLM smart AI search
@@ -164,7 +197,7 @@ fun SearchScreen(
 
     val deactivateSearch: () -> Unit = {
         keyboardController?.hide()
-        focusManager.clearFocus()
+        focusManager.clearFocus(force = true)
     }
 
     val baseModifier = modifier
@@ -200,12 +233,33 @@ fun SearchScreen(
         modifier = finalModifier
     ) {
         // Top Search Bar Header
+        val searchLeadingIconColor by animateColorAsState(
+            targetValue = if (effectiveAiActive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+            animationSpec = tween(280, easing = FastOutSlowInEasing),
+            label = "searchLeadingIconColor"
+        )
+        val searchBarBgColor by animateColorAsState(
+            targetValue = MaterialTheme.colorScheme.surfaceContainerHighest,
+            animationSpec = tween(280, easing = FastOutSlowInEasing),
+            label = "searchBarBgColor"
+        )
+        val aiAccentColor = MaterialTheme.colorScheme.tertiary
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = windowSizeInfo.horizontalPadding, vertical = 6.dp),
+                .padding(horizontal = windowSizeInfo.horizontalPadding, vertical = 6.dp)
+                .then(
+                    if (aiActivationBorderAlpha.value > 0.001f) {
+                        Modifier.border(
+                            width = 2.dp,
+                            color = aiAccentColor.copy(alpha = aiActivationBorderAlpha.value),
+                            shape = CircleShape
+                        )
+                    } else Modifier
+                ),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            color = searchBarBgColor,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp
         ) {
@@ -225,7 +279,7 @@ fun SearchScreen(
                     Icon(
                         imageVector = if (isAi) Icons.Rounded.AutoAwesome else Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = if (isAi) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                        tint = searchLeadingIconColor,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -234,7 +288,15 @@ fun SearchScreen(
 
                 TextField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                    onValueChange = { newQuery ->
+                        searchQuery = newQuery
+                        if (geminiMatchedMap.isNotEmpty() || isGeminiSearching) {
+                            geminiSearchJob?.cancel()
+                            geminiSearchJob = null
+                            geminiMatchedMap = emptyMap()
+                            isGeminiSearching = false
+                        }
+                    },
                     placeholder = {
                         Crossfade(
                             targetState = effectiveAiActive,
@@ -266,7 +328,32 @@ fun SearchScreen(
                     modifier = Modifier
                         .weight(1f)
                         .focusRequester(focusRequester)
-                        .onFocusChanged { isFocused = it.isFocused },
+                        .onFocusChanged { isFocused = it.isFocused }
+                        .onKeyEvent { keyEvent ->
+                            if (keyEvent.type == KeyEventType.KeyUp &&
+                                (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter)
+                            ) {
+                                deactivateSearch()
+                                if (effectiveAiActive && searchQuery.isNotBlank()) {
+                                    triggerAiSearch(searchQuery)
+                                }
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                    keyboardOptions = KeyboardOptions(
+                        imeAction = ImeAction.Search,
+                        keyboardType = KeyboardType.Text
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            deactivateSearch()
+                            if (effectiveAiActive && searchQuery.isNotBlank()) {
+                                triggerAiSearch(searchQuery)
+                            }
+                        }
+                    ),
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
@@ -337,9 +424,31 @@ fun SearchScreen(
 
         // Filter / Suggestion Chips Row (shown only if AI feature is enabled in Settings)
         if (isAiFeatureAvailable) {
+            val aiChipContainerColor by animateColorAsState(
+                targetValue = if (effectiveAiActive) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                animationSpec = tween(280, easing = FastOutSlowInEasing),
+                label = "aiChipContainerColor"
+            )
+            val aiChipLabelColor by animateColorAsState(
+                targetValue = if (effectiveAiActive) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                animationSpec = tween(280, easing = FastOutSlowInEasing),
+                label = "aiChipLabelColor"
+            )
+            val aiChipIconColor by animateColorAsState(
+                targetValue = if (effectiveAiActive) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.tertiary,
+                animationSpec = tween(280, easing = FastOutSlowInEasing),
+                label = "aiChipIconColor"
+            )
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        deactivateSearch()
+                    }
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = windowSizeInfo.horizontalPadding, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -371,12 +480,12 @@ fun SearchScreen(
                     },
                     shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        iconColor = MaterialTheme.colorScheme.tertiary,
-                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                        selectedLeadingIconColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        containerColor = aiChipContainerColor,
+                        labelColor = aiChipLabelColor,
+                        iconColor = aiChipIconColor,
+                        selectedContainerColor = aiChipContainerColor,
+                        selectedLabelColor = aiChipLabelColor,
+                        selectedLeadingIconColor = aiChipIconColor
                     ),
                     modifier = Modifier.height(42.dp)
                 )
@@ -395,13 +504,23 @@ fun SearchScreen(
                     ) {
                         quickSuggestionChips.forEach { chipRes ->
                             val label = stringResource(chipRes)
+                            val chipBg by animateColorAsState(
+                                targetValue = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                label = "chipBg"
+                            )
                             Surface(
                                 onClick = {
                                     hapticHelper.performClick()
-                                    searchQuery = label.lowercase()
+                                    val text = label.lowercase()
+                                    searchQuery = text
+                                    deactivateSearch()
+                                    if (effectiveAiActive) {
+                                        triggerAiSearch(text)
+                                    }
                                 },
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = chipBg,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                                 tonalElevation = 1.dp,
                                 modifier = Modifier.height(42.dp)
@@ -483,36 +602,49 @@ fun SearchScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                // Emblem badge (fixed 80dp in exact same position)
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (effectiveAiActive) {
+                                val emblemBgColor by animateColorAsState(
+                                    targetValue = if (effectiveAiActive) {
                                         MaterialTheme.colorScheme.tertiaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                                     },
-                                    contentColor = if (effectiveAiActive) {
+                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                    label = "emblemBgColor"
+                                )
+                                val emblemContentColor by animateColorAsState(
+                                    targetValue = if (effectiveAiActive) {
                                         MaterialTheme.colorScheme.onTertiaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.primary
                                     },
+                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                    label = "emblemContentColor"
+                                )
+
+                                // Emblem badge (fixed 80dp in exact same position)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = emblemBgColor,
+                                    contentColor = emblemContentColor,
                                     modifier = Modifier.size(80.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (effectiveAiActive) {
-                                                Icons.Rounded.AutoAwesome
-                                            } else {
-                                                Icons.AutoMirrored.Rounded.ManageSearch
-                                            },
-                                            contentDescription = null,
-                                            tint = if (effectiveAiActive) {
-                                                MaterialTheme.colorScheme.onTertiaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.primary
-                                            },
-                                            modifier = Modifier.size(44.dp)
-                                        )
+                                        Crossfade(
+                                            targetState = effectiveAiActive,
+                                            animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                            label = "emblemIconCrossfade"
+                                        ) { isAi ->
+                                            Icon(
+                                                imageVector = if (isAi) {
+                                                    Icons.Rounded.AutoAwesome
+                                                } else {
+                                                    Icons.AutoMirrored.Rounded.ManageSearch
+                                                },
+                                                contentDescription = null,
+                                                tint = emblemContentColor,
+                                                modifier = Modifier.size(44.dp)
+                                            )
+                                        }
                                     }
                                 }
 
@@ -651,6 +783,10 @@ fun SearchScreen(
                                         onClick = {
                                             hapticHelper.performClick()
                                             isAiSearchActive = true
+                                            deactivateSearch()
+                                            if (searchQuery.isNotBlank()) {
+                                                triggerAiSearch(searchQuery)
+                                            }
                                         },
                                         shape = CircleShape,
                                         colors = ButtonDefaults.buttonColors(
@@ -678,7 +814,15 @@ fun SearchScreen(
 
                     else -> {
                         // Results List in compact row format with match highlighting and reasons
+                        val listState = rememberLazyListState()
+                        LaunchedEffect(listState.isScrollInProgress) {
+                            if (listState.isScrollInProgress) {
+                                deactivateSearch()
+                            }
+                        }
+
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(horizontal = windowSizeInfo.horizontalPadding),
@@ -700,7 +844,17 @@ fun SearchScreen(
                                 )
                             }
                             item {
-                                Spacer(modifier = Modifier.height(100.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(300.dp)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            deactivateSearch()
+                                        }
+                                )
                             }
                         }
                     }
