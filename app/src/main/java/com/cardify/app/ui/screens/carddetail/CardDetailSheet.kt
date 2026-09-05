@@ -6,11 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +25,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -112,37 +116,71 @@ fun CardDetailSheet(
         minOf(baseDp + navBarsBottom, screenHeight * 0.62f)
     }
 
-    val animatedSheetHeight by animateDpAsState(
-        targetValue = if (isExpanded) {
-            screenHeight * 0.88f
-        } else {
-            initialSheetHeight
-        },
-        animationSpec = tween(
-            durationMillis = 350,
-            easing = FastOutSlowInEasing
-        ),
-        label = "sheetHeight"
-    )
+    val targetSheetHeight = if (isExpanded) {
+        screenHeight * 0.88f
+    } else {
+        initialSheetHeight
+    }
+
+    var dragAccumulator by remember { mutableFloatStateOf(0f) }
 
     val nestedScrollConnection = remember(hasExtraContent, isExpanded) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (!hasExtraContent) return Offset.Zero
                 val delta = available.y
-                // Swiping UP when not expanded -> expand the bottomsheet!
-                if (delta < -8f && !isExpanded) {
-                    hapticHelper.performClick()
-                    isExpanded = true
-                    return Offset.Zero
-                }
-                // Swiping DOWN when at the very top of scroll -> collapse the bottomsheet!
-                if (delta > 12f && isExpanded && scrollState.value == 0) {
-                    hapticHelper.performClick()
-                    isExpanded = false
-                    return Offset.Zero
+
+                // Only handle intentional direct user touch input
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+
+                if (!isExpanded) {
+                    // When collapsed: swiping UP expands the sheet.
+                    if (delta < 0) {
+                        dragAccumulator += delta
+                        if (dragAccumulator < -40f) {
+                            hapticHelper.performClick()
+                            isExpanded = true
+                            dragAccumulator = 0f
+                            // Consume to prevent scroll jump during expansion
+                            return Offset(0f, delta)
+                        }
+                    } else {
+                        // Dragging down while collapsed: reset accumulator and allow ModalBottomSheet dismiss
+                        dragAccumulator = 0f
+                    }
+                } else {
+                    // When expanded: only collapse when at the very top of content (scrollState.value == 0) and swiping DOWN.
+                    if (scrollState.value == 0 && delta > 0) {
+                        dragAccumulator += delta
+                        if (dragAccumulator > 50f) {
+                            hapticHelper.performClick()
+                            isExpanded = false
+                            dragAccumulator = 0f
+                            return Offset(0f, delta)
+                        }
+                        // Consume downward drag at top of scroll so ModalBottomSheet does not start dismissing prematurely
+                        return Offset(0f, delta)
+                    } else {
+                        dragAccumulator = 0f
+                    }
                 }
                 return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (consumed.y != 0f) {
+                    dragAccumulator = 0f
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                dragAccumulator = 0f
+                return Velocity.Zero
             }
         }
     }
@@ -157,15 +195,39 @@ fun CardDetailSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        if (hasExtraContent) {
+                            hapticHelper.performClick()
+                            isExpanded = !isExpanded
+                        }
+                    }
                     .pointerInput(hasExtraContent, isExpanded) {
                         if (!hasExtraContent) return@pointerInput
-                        detectVerticalDragGestures { _, dragAmount ->
-                            if (dragAmount < -8f && !isExpanded) {
-                                hapticHelper.performClick()
-                                isExpanded = true
-                            } else if (dragAmount > 12f && isExpanded) {
-                                hapticHelper.performClick()
-                                isExpanded = false
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var totalY = 0f
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val drag = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!drag.pressed) break
+                                val deltaY = drag.position.y - drag.previousPosition.y
+                                totalY += deltaY
+                                if (!isExpanded && totalY < -35f) {
+                                    drag.consume()
+                                    hapticHelper.performClick()
+                                    isExpanded = true
+                                    break
+                                } else if (isExpanded && totalY > 40f) {
+                                    drag.consume()
+                                    hapticHelper.performClick()
+                                    isExpanded = false
+                                    break
+                                }
+                                // If collapsed and dragging down, do NOT consume:
+                                // let ModalBottomSheet dismiss naturally!
                             }
                         }
                     },
@@ -185,10 +247,16 @@ fun CardDetailSheet(
                 .widthIn(max = 620.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .animateContentSize(
+                    animationSpec = tween(
+                        durationMillis = 300,
+                        easing = FastOutSlowInEasing
+                    )
+                )
                 .then(
                     if (hasExtraContent) {
                         Modifier
-                            .height(animatedSheetHeight)
+                            .height(targetSheetHeight)
                             .nestedScroll(nestedScrollConnection)
                     } else {
                         Modifier.wrapContentHeight()
