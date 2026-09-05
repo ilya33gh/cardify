@@ -1354,8 +1354,9 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
                             ) {
+                                val distributionTag = if (com.cardify.app.BuildConfig.FLAVOR.equals("google", ignoreCase = true)) "google" else "foss"
                                 Text(
-                                    text = "v${com.cardify.app.BuildConfig.VERSION_NAME.removePrefix("v")}",
+                                    text = "v${com.cardify.app.BuildConfig.VERSION_NAME.removePrefix("v")} • $distributionTag",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = GoogleSansFlexSlantedBadge,
                                         fontWeight = FontWeight.SemiBold,
