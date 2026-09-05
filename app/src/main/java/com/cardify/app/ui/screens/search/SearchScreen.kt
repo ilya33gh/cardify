@@ -3,7 +3,9 @@ package com.cardify.app.ui.screens.search
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -125,16 +127,30 @@ fun SearchScreen(
         }
     }
 
-    // Disappearing outline animation upon AI search activation
+    // Synchronized progress alpha for all AI element transitions (0f = standard search, 1f = AI search)
+    val aiAlpha by animateFloatAsState(
+        targetValue = if (effectiveAiActive) 1f else 0f,
+        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+        label = "aiAlpha"
+    )
+
+    // Gemini-style glowing outline animation upon AI search activation:
+    // smoothly illuminates the search bar, holds the highlight, and then gently fades out
     val aiActivationBorderAlpha = remember { Animatable(0f) }
     var previousAiActive by remember { mutableStateOf(effectiveAiActive) }
 
     LaunchedEffect(effectiveAiActive) {
         if (effectiveAiActive && !previousAiActive) {
-            aiActivationBorderAlpha.snapTo(1f)
+            aiActivationBorderAlpha.snapTo(0f)
             aiActivationBorderAlpha.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
+                animationSpec = keyframes {
+                    durationMillis = 1350
+                    0f at 0 using FastOutSlowInEasing
+                    1f at 300 using LinearEasing
+                    1f at 600 using FastOutSlowInEasing
+                    0f at 1350
+                }
             )
         } else if (!effectiveAiActive) {
             aiActivationBorderAlpha.snapTo(0f)
@@ -235,12 +251,12 @@ fun SearchScreen(
         // Top Search Bar Header
         val searchLeadingIconColor by animateColorAsState(
             targetValue = if (effectiveAiActive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-            animationSpec = tween(280, easing = FastOutSlowInEasing),
+            animationSpec = tween(400, easing = FastOutSlowInEasing),
             label = "searchLeadingIconColor"
         )
         val searchBarBgColor by animateColorAsState(
             targetValue = MaterialTheme.colorScheme.surfaceContainerHighest,
-            animationSpec = tween(280, easing = FastOutSlowInEasing),
+            animationSpec = tween(400, easing = FastOutSlowInEasing),
             label = "searchBarBgColor"
         )
         val aiAccentColor = MaterialTheme.colorScheme.tertiary
@@ -270,16 +286,21 @@ fun SearchScreen(
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Leading Icon: Search or AI Sparkles with Monet tertiary accent
-                Crossfade(
-                    targetState = effectiveAiActive,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
-                    label = "searchIconCrossfade"
-                ) { isAi ->
+                // Leading Icon: Search or AI Sparkles with synchronized smooth alpha transition and fixed position
+                Box(
+                    modifier = Modifier.size(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        imageVector = if (isAi) Icons.Rounded.AutoAwesome else Icons.Rounded.Search,
+                        imageVector = Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = searchLeadingIconColor,
+                        tint = searchLeadingIconColor.copy(alpha = (1f - aiAlpha).coerceIn(0f, 1f)),
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = searchLeadingIconColor.copy(alpha = aiAlpha.coerceIn(0f, 1f)),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -298,23 +319,28 @@ fun SearchScreen(
                         }
                     },
                     placeholder = {
-                        Crossfade(
-                            targetState = effectiveAiActive,
-                            animationSpec = tween(200, easing = FastOutSlowInEasing),
-                            label = "placeholderCrossfade"
-                        ) { isAi ->
+                        Box(
+                            contentAlignment = Alignment.CenterStart,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text(
-                                text = if (isAi) {
-                                    stringResource(R.string.ai_search_placeholder)
-                                } else {
-                                    stringResource(R.string.search_placeholder)
-                                },
+                                text = stringResource(R.string.search_placeholder),
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontFamily = GoogleSansFlexSlantedCount,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 16.sp
                                 ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f * (1f - aiAlpha).coerceIn(0f, 1f)),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = stringResource(R.string.ai_search_placeholder),
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontFamily = GoogleSansFlexSlantedCount,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 16.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f * aiAlpha.coerceIn(0f, 1f)),
                                 maxLines = 1
                             )
                         }
@@ -367,7 +393,7 @@ fun SearchScreen(
                 if (isAiFeatureAvailable) {
                     val aiToggleBg by animateColorAsState(
                         targetValue = if (effectiveAiActive) MaterialTheme.colorScheme.tertiaryContainer else Color.Transparent,
-                        animationSpec = tween(200, easing = FastOutSlowInEasing),
+                        animationSpec = tween(400, easing = FastOutSlowInEasing),
                         label = "aiToggleBg"
                     )
                     val aiToggleIconColor by animateColorAsState(
@@ -376,7 +402,7 @@ fun SearchScreen(
                         } else {
                             MaterialTheme.colorScheme.tertiary
                         },
-                        animationSpec = tween(200, easing = FastOutSlowInEasing),
+                        animationSpec = tween(400, easing = FastOutSlowInEasing),
                         label = "aiToggleIconColor"
                     )
                     Surface(
@@ -426,17 +452,17 @@ fun SearchScreen(
         if (isAiFeatureAvailable) {
             val aiChipContainerColor by animateColorAsState(
                 targetValue = if (effectiveAiActive) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                animationSpec = tween(280, easing = FastOutSlowInEasing),
+                animationSpec = tween(400, easing = FastOutSlowInEasing),
                 label = "aiChipContainerColor"
             )
             val aiChipLabelColor by animateColorAsState(
                 targetValue = if (effectiveAiActive) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                animationSpec = tween(280, easing = FastOutSlowInEasing),
+                animationSpec = tween(400, easing = FastOutSlowInEasing),
                 label = "aiChipLabelColor"
             )
             val aiChipIconColor by animateColorAsState(
                 targetValue = if (effectiveAiActive) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.tertiary,
-                animationSpec = tween(280, easing = FastOutSlowInEasing),
+                animationSpec = tween(400, easing = FastOutSlowInEasing),
                 label = "aiChipIconColor"
             )
 
@@ -454,7 +480,7 @@ fun SearchScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Expressive AI Search Toggle Chip with Monet tertiary styling
+                // Expressive AI Search Toggle Chip with Monet tertiary styling (fixed font weight so width never jumps)
                 FilterChip(
                     selected = effectiveAiActive,
                     onClick = {
@@ -466,7 +492,7 @@ fun SearchScreen(
                             text = stringResource(R.string.ai_search_mode),
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = OnestFamily,
-                                fontWeight = if (effectiveAiActive) FontWeight.Bold else FontWeight.SemiBold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
                             )
                         )
@@ -490,55 +516,42 @@ fun SearchScreen(
                     modifier = Modifier.height(42.dp)
                 )
 
-                // When AI Search is active: Smoothly animate the suggestion chips expanding/fading in
-                AnimatedVisibility(
-                    visible = effectiveAiActive,
-                    enter = fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
-                            expandHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing), expandFrom = Alignment.Start),
-                    exit = fadeOut(animationSpec = tween(150, easing = FastOutSlowInEasing)) +
-                            shrinkHorizontally(animationSpec = tween(180, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        quickSuggestionChips.forEach { chipRes ->
-                            val label = stringResource(chipRes)
-                            val chipBg by animateColorAsState(
-                                targetValue = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                animationSpec = tween(280, easing = FastOutSlowInEasing),
-                                label = "chipBg"
-                            )
-                            Surface(
-                                onClick = {
-                                    hapticHelper.performClick()
-                                    val text = label.lowercase()
-                                    searchQuery = text
-                                    deactivateSearch()
-                                    if (effectiveAiActive) {
-                                        triggerAiSearch(text)
-                                    }
-                                },
-                                shape = CircleShape,
-                                color = chipBg,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                tonalElevation = 1.dp,
-                                modifier = Modifier.height(42.dp)
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 18.dp)
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = OnestFamily,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 15.sp
-                                        )
-                                    )
-                                }
+                // Quick Suggestion Chips placed directly in the row to eliminate any position shifting or jumping
+                quickSuggestionChips.forEach { chipRes ->
+                    val label = stringResource(chipRes)
+                    val chipBg by animateColorAsState(
+                        targetValue = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        animationSpec = tween(400, easing = FastOutSlowInEasing),
+                        label = "chipBg"
+                    )
+                    Surface(
+                        onClick = {
+                            hapticHelper.performClick()
+                            val text = label.lowercase()
+                            searchQuery = text
+                            deactivateSearch()
+                            if (effectiveAiActive) {
+                                triggerAiSearch(text)
                             }
+                        },
+                        shape = CircleShape,
+                        color = chipBg,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        tonalElevation = 1.dp,
+                        modifier = Modifier.height(42.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 18.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = OnestFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp
+                                )
+                            )
                         }
                     }
                 }
@@ -608,7 +621,7 @@ fun SearchScreen(
                                     } else {
                                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                                     },
-                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(400, easing = FastOutSlowInEasing),
                                     label = "emblemBgColor"
                                 )
                                 val emblemContentColor by animateColorAsState(
@@ -617,11 +630,11 @@ fun SearchScreen(
                                     } else {
                                         MaterialTheme.colorScheme.primary
                                     },
-                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(400, easing = FastOutSlowInEasing),
                                     label = "emblemContentColor"
                                 )
 
-                                // Emblem badge (fixed 80dp in exact same position)
+                                // Emblem badge (fixed 80dp in exact same position, synchronized icon dissolve)
                                 Surface(
                                     shape = CircleShape,
                                     color = emblemBgColor,
@@ -629,57 +642,70 @@ fun SearchScreen(
                                     modifier = Modifier.size(80.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Crossfade(
-                                            targetState = effectiveAiActive,
-                                            animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                            label = "emblemIconCrossfade"
-                                        ) { isAi ->
-                                            Icon(
-                                                imageVector = if (isAi) {
-                                                    Icons.Rounded.AutoAwesome
-                                                } else {
-                                                    Icons.AutoMirrored.Rounded.ManageSearch
-                                                },
-                                                contentDescription = null,
-                                                tint = emblemContentColor,
-                                                modifier = Modifier.size(44.dp)
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.ManageSearch,
+                                            contentDescription = null,
+                                            tint = emblemContentColor.copy(alpha = (1f - aiAlpha).coerceIn(0f, 1f)),
+                                            modifier = Modifier.size(44.dp)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = emblemContentColor.copy(alpha = aiAlpha.coerceIn(0f, 1f)),
+                                            modifier = Modifier.size(44.dp)
+                                        )
                                     }
                                 }
 
                                 Spacer(modifier = Modifier.height(18.dp))
 
-                                Text(
-                                    text = if (effectiveAiActive) {
-                                        stringResource(R.string.ai_search_button)
-                                    } else {
-                                        stringResource(R.string.search_prompt_title)
-                                    },
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFamily = OnestFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 20.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
+                                // Title text with perfectly synchronized alpha dissolve in the exact same position
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = stringResource(R.string.search_prompt_title),
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontFamily = OnestFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = (1f - aiAlpha).coerceIn(0f, 1f)),
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.ai_search_button),
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontFamily = OnestFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = aiAlpha.coerceIn(0f, 1f)),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
 
                                 Spacer(modifier = Modifier.height(6.dp))
 
-                                Text(
-                                    text = if (effectiveAiActive) {
-                                        stringResource(R.string.ai_search_empty_hint)
-                                    } else {
-                                        stringResource(R.string.search_prompt_subtitle)
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = OnestFamily,
-                                        fontSize = 15.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
+                                // Subtitle text with perfectly synchronized alpha dissolve in the exact same position
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = stringResource(R.string.search_prompt_subtitle),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = OnestFamily,
+                                            fontSize = 15.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = (1f - aiAlpha).coerceIn(0f, 1f)),
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.ai_search_empty_hint),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = OnestFamily,
+                                            fontSize = 15.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = aiAlpha.coerceIn(0f, 1f)),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
 
                                 // Fixed height container for button so emblem and texts never jump/shift position
                                 Box(
