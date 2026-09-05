@@ -70,6 +70,7 @@ android {
     productFlavors {
         create("google") {
             dimension = "distribution"
+            isDefault = true
             buildConfigField("Boolean", "AI_ENABLED", "true")
         }
         create("fdroid") {
