@@ -6,13 +6,22 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -87,6 +96,8 @@ fun CardDetailSheet(
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val scrollState = rememberScrollState()
 
+    var isExpanded by remember { mutableStateOf(false) }
+
     val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val initialSheetHeight = remember(card.barcodeFormat, card.categoryName, screenHeight, navBarsBottom) {
@@ -98,7 +109,42 @@ fun CardDetailSheet(
             hasCat -> 460.dp
             else -> 415.dp
         }
-        minOf(baseDp + navBarsBottom, screenHeight * 0.65f)
+        minOf(baseDp + navBarsBottom, screenHeight * 0.62f)
+    }
+
+    val animatedSheetHeight by animateDpAsState(
+        targetValue = if (isExpanded) {
+            screenHeight * 0.88f
+        } else {
+            initialSheetHeight
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "sheetHeight"
+    )
+
+    val nestedScrollConnection = remember(hasExtraContent, isExpanded) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (!hasExtraContent) return Offset.Zero
+                val delta = available.y
+                // Swiping UP when not expanded -> expand the bottomsheet!
+                if (delta < -8f && !isExpanded) {
+                    hapticHelper.performClick()
+                    isExpanded = true
+                    return Offset.Zero
+                }
+                // Swiping DOWN when at the very top of scroll -> collapse the bottomsheet!
+                if (delta > 12f && isExpanded && scrollState.value == 0) {
+                    hapticHelper.performClick()
+                    isExpanded = false
+                    return Offset.Zero
+                }
+                return Offset.Zero
+            }
+        }
     }
 
     ModalBottomSheet(
@@ -108,9 +154,27 @@ fun CardDetailSheet(
         containerColor = bottomSheetContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = {
-            BottomSheetDefaults.DragHandle(
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(hasExtraContent, isExpanded) {
+                        if (!hasExtraContent) return@pointerInput
+                        detectVerticalDragGestures { _, dragAmount ->
+                            if (dragAmount < -8f && !isExpanded) {
+                                hapticHelper.performClick()
+                                isExpanded = true
+                            } else if (dragAmount > 12f && isExpanded) {
+                                hapticHelper.performClick()
+                                isExpanded = false
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                BottomSheetDefaults.DragHandle(
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+            }
         }
     ) {
 
@@ -123,7 +187,9 @@ fun CardDetailSheet(
                 .navigationBarsPadding()
                 .then(
                     if (hasExtraContent) {
-                        Modifier.height(initialSheetHeight)
+                        Modifier
+                            .height(animatedSheetHeight)
+                            .nestedScroll(nestedScrollConnection)
                     } else {
                         Modifier.wrapContentHeight()
                     }
