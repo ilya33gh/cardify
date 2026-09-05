@@ -1,15 +1,12 @@
 package com.cardify.app.ui.screens.wallet
 
 import android.content.Context
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.activity.compose.BackHandler
 import kotlin.math.roundToInt
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -181,7 +178,6 @@ fun WalletScreen(
 
     val pagerState = rememberPagerState(initialPage = initialPage) { pageCount }
     var manualTapTargetIndex by remember { mutableStateOf<Int?>(null) }
-    var activeScrollDistance by remember { mutableIntStateOf(1) }
 
     val activeCategoryIndex by remember(categoriesList) {
         derivedStateOf {
@@ -201,7 +197,6 @@ fun WalletScreen(
     LaunchedEffect(pagerState.settledPage, pagerState.isScrollInProgress) {
         if (!pagerState.isScrollInProgress) {
             manualTapTargetIndex = null
-            activeScrollDistance = 1
         }
     }
 
@@ -390,19 +385,17 @@ fun WalletScreen(
                                         }
                                         manualTapTargetIndex = targetPage
                                         val distance = kotlin.math.abs(targetPage - pagerState.currentPage)
-                                        activeScrollDistance = distance.coerceAtLeast(1)
                                         if (pagerState.currentPage != targetPage && distance > 0) {
-                                            // Non-linear duration scaling: snappy for neighbors (~290ms), smooth decelerating curve for multi-chip jumps
+                                            // Compact non-linear duration: snappy for neighbors (250ms), fast & energetic for distant jumps (285-360ms)
                                             val duration = when (distance) {
-                                                1 -> 290
-                                                2 -> 370
-                                                3 -> 430
-                                                4 -> 475
-                                                5 -> 510
-                                                else -> 540
+                                                1 -> 250
+                                                2 -> 285
+                                                3 -> 315
+                                                4 -> 340
+                                                else -> 360
                                             }
                                             val easing = if (distance > 1) {
-                                                CubicBezierEasing(0.22f, 0.0f, 0.08f, 1.0f)
+                                                CubicBezierEasing(0.20f, 0.0f, 0.10f, 1.0f)
                                             } else {
                                                 CubicBezierEasing(0.35f, 0.0f, 0.15f, 1.0f)
                                             }
@@ -498,57 +491,7 @@ fun WalletScreen(
                                         beyondViewportPageCount = 1,
                                         modifier = Modifier.fillMaxSize()
                                     ) { page ->
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .graphicsLayer {
-                                                    val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                                                    val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 2f)
-
-                                                    // Motion intensity peaks when a page is in mid-transit (absOffset ~ 0.5)
-                                                    val motionFactor = if (absOffset <= 1f) {
-                                                        (1f - kotlin.math.abs(absOffset - 0.5f) * 2f).coerceIn(0f, 1f)
-                                                    } else {
-                                                        0f
-                                                    }
-
-                                                    val distanceMult = when (activeScrollDistance) {
-                                                        1 -> 1.0f
-                                                        2 -> 1.15f
-                                                        3 -> 1.25f
-                                                        else -> 1.35f
-                                                    }
-
-                                                    // 1. Delicate Directional Horizontal Motion Blur (API 31+)
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                                        val maxBlurPx = with(density) { 8.dp.toPx() }
-                                                        val blurRadius = motionFactor * maxBlurPx * distanceMult
-                                                        if (blurRadius > 1.2f) {
-                                                            renderEffect = RenderEffect.createBlurEffect(
-                                                                blurRadius,
-                                                                0.01f,
-                                                                Shader.TileMode.CLAMP
-                                                            ).asComposeRenderEffect()
-                                                        } else {
-                                                            renderEffect = null
-                                                        }
-                                                    }
-
-                                                    // 2. Subtle anamorphic horizontal speed stretch
-                                                    val stretchX = 1f + (motionFactor * 0.016f * distanceMult)
-                                                    val stretchY = 1f - (motionFactor * 0.006f * distanceMult)
-
-                                                    // 3. Subtle depth perspective scaling
-                                                    val depthScale = 1f - (absOffset.coerceAtMost(1f) * 0.02f)
-                                                    scaleX = stretchX * depthScale
-                                                    scaleY = stretchY * depthScale
-
-                                                    // 4. Soft anti-slideshow alpha softening
-                                                    val alphaReduction = motionFactor * (if (activeScrollDistance > 1) 0.12f else 0.06f)
-                                                    alpha = (1f - alphaReduction).coerceIn(0f, 1f)
-                                                }
-                                        ) {
-                                            // Calculate page cards with favorites pinned to the top
+                                        // Calculate page cards with favorites pinned to the top
                                             val pageCards = remember(uiState.allCards, page, categoriesList, uiState.sortOrder, uiState.isSortAscending) {
                                             val rawCards = if (page == 0) {
                                                 uiState.allCards
@@ -714,7 +657,6 @@ fun WalletScreen(
                                             }
                                         }
                                     }
-                                }
                                 }
                             }
                         }
