@@ -96,6 +96,8 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    val availableAiModels by viewModel.availableAiModels.collectAsState()
+    val isLoadingAiModels by viewModel.isLoadingAiModels.collectAsState()
     val hapticHelper = rememberHapticHelper()
 
     var showAddCategoryDialog by remember { mutableStateOf(false) }
@@ -1498,6 +1500,12 @@ fun SettingsScreen(
     if (showAiModelBottomSheet) {
         AiModelBottomSheet(
             currentModel = uiState.aiModel,
+            models = availableAiModels,
+            isLoading = isLoadingAiModels,
+            hasApiKey = uiState.aiApiKey.isNotBlank(),
+            onRefresh = {
+                viewModel.refreshAiModels(context)
+            },
             onDismiss = { showAiModelBottomSheet = false },
             onSelectModel = { model ->
                 viewModel.setAiModel(context, model)
@@ -2818,6 +2826,10 @@ private fun AiProviderBottomSheet(
 @Composable
 private fun AiModelBottomSheet(
     currentModel: String,
+    models: List<AiSettingsHelper.AiModelInfo>,
+    isLoading: Boolean,
+    hasApiKey: Boolean,
+    onRefresh: () -> Unit,
     onDismiss: () -> Unit,
     onSelectModel: (String) -> Unit
 ) {
@@ -2831,21 +2843,10 @@ private fun AiModelBottomSheet(
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
 
-    data class ModelItem(
-        val id: String,
-        val displayName: String,
-        val icon: androidx.compose.ui.graphics.vector.ImageVector
-    )
-
-    val models = remember {
-        listOf(
-            ModelItem("gemini-2.0-flash", "Gemini 2.0 Flash", Icons.Rounded.Bolt),
-            ModelItem("gemini-2.0-flash-lite", "Gemini 2.0 Flash Lite", Icons.Rounded.Speed),
-            ModelItem("gemini-3.7-flash", "Gemini 3.7 Flash", Icons.Rounded.AutoAwesome),
-            ModelItem("gemini-3.8-flash", "Gemini 3.8 Flash", Icons.Rounded.AutoAwesome),
-            ModelItem("gemini-1.5-flash", "Gemini 1.5 Flash", Icons.Rounded.Bolt),
-            ModelItem("gemini-1.5-pro", "Gemini 1.5 Pro", Icons.Rounded.Psychology)
-        )
+    LaunchedEffect(hasApiKey) {
+        if (hasApiKey) {
+            onRefresh()
+        }
     }
 
     ModalBottomSheet(
@@ -2868,71 +2869,128 @@ private fun AiModelBottomSheet(
                 .padding(horizontal = 20.dp)
                 .padding(top = 4.dp, bottom = 32.dp)
         ) {
-            Text(
-                text = stringResource(R.string.ai_model_sheet_title),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = OnestFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_model_sheet_title),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = OnestFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 22.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                models.forEachIndexed { index, item ->
-                    val isSelected = currentModel == item.id
-                    val shape = when {
-                        models.size == 1 -> RoundedCornerShape(24.dp)
-                        index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-                        index == models.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
-                        else -> RoundedCornerShape(6.dp)
-                    }
-
-                    Surface(
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.5.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else if (hasApiKey) {
+                    IconButton(
                         onClick = {
                             hapticHelper.performClick()
-                            onSelectModel(item.id)
+                            onRefresh()
                         },
-                        shape = shape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(R.string.ai_models_refresh),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            if (models.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (isLoading) stringResource(R.string.ai_models_loading) else stringResource(R.string.ai_models_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    models.forEachIndexed { index, item ->
+                        val isSelected = currentModel == item.id
+                        val shape = when {
+                            models.size == 1 -> RoundedCornerShape(24.dp)
+                            index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+                            index == models.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+                            else -> RoundedCornerShape(6.dp)
+                        }
+
+                        Surface(
+                            onClick = {
+                                hapticHelper.performClick()
+                                onSelectModel(item.id)
+                            },
+                            shape = shape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(40.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(item.icon, contentDescription = null, modifier = Modifier.size(22.dp))
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = item.displayName,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = OnestFamily,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                            fontSize = 16.sp
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (item.isRecommended) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.ai_model_recommended_badge),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.sp
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
                                 }
-                            }
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Text(
-                                text = item.displayName,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = OnestFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                         }
                     }

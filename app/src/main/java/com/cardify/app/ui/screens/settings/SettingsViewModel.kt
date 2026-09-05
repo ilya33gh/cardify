@@ -190,12 +190,29 @@ class SettingsViewModel(
         AiSettingsHelper.setProvider(context, provider)
     }
 
+    val availableAiModels = AiSettingsHelper.availableModels
+    val isLoadingAiModels = AiSettingsHelper.isLoadingModels
+
     fun setAiApiKey(context: Context, key: String) {
         AiSettingsHelper.setApiKey(context, key)
+        if (key.trim().isNotBlank()) {
+            viewModelScope.launch {
+                AiSettingsHelper.fetchAvailableModels(key.trim(), context)
+            }
+        }
     }
 
     fun setAiModel(context: Context, model: String) {
         AiSettingsHelper.setModel(context, model)
+    }
+
+    fun refreshAiModels(context: Context) {
+        val key = uiState.value.aiApiKey
+        if (key.isNotBlank()) {
+            viewModelScope.launch {
+                AiSettingsHelper.fetchAvailableModels(key, context)
+            }
+        }
     }
 
     fun testAiConnection(key: String, model: String) {

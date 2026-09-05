@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -26,31 +27,32 @@ enum class AiProvider(val id: String) {
 object AiSettingsHelper {
     val isAiSupported: Boolean
         get() = AiFlavorConfig.IS_AI_SUPPORTED
+
     private const val PREFS_NAME = "cardify_ai_prefs"
     private const val KEY_AI_ENABLED = "ai_enabled"
     private const val KEY_AI_PROVIDER = "ai_provider"
     private const val KEY_GEMINI_API_KEY = "gemini_api_key"
     private const val KEY_GEMINI_MODEL = "gemini_model"
+    private const val KEY_CACHED_MODELS = "cached_gemini_models"
 
-    const val DEFAULT_GEMINI_MODEL = "gemini-2.0-flash"
-    val SUPPORTED_GEMINI_MODELS = listOf(
-        "gemini-2.0-flash",
-        "gemini-2.0-flash-lite",
-        "gemini-3.7-flash",
-        "gemini-3.8-flash",
-        "gemini-1.5-flash",
-        "gemini-1.5-pro"
+    const val DEFAULT_GEMINI_MODEL = "gemini-3.7-flash"
+
+    data class AiModelInfo(
+        val id: String,
+        val displayName: String,
+        val isRecommended: Boolean = false
     )
 
-    fun getModelDisplayName(modelId: String): String = when (modelId) {
-        "gemini-2.0-flash" -> "Gemini 2.0 Flash"
-        "gemini-2.0-flash-lite" -> "Gemini 2.0 Flash Lite"
-        "gemini-3.7-flash" -> "Gemini 3.7 Flash"
-        "gemini-3.8-flash" -> "Gemini 3.8 Flash"
-        "gemini-1.5-flash" -> "Gemini 1.5 Flash"
-        "gemini-1.5-pro" -> "Gemini 1.5 Pro"
-        else -> modelId
-    }
+    val DEFAULT_MODELS = listOf(
+        AiModelInfo("gemini-3.7-flash", "Gemini 3.7 Flash", isRecommended = true),
+        AiModelInfo("gemini-2.5-flash", "Gemini 2.5 Flash"),
+        AiModelInfo("gemini-2.0-flash", "Gemini 2.0 Flash"),
+        AiModelInfo("gemini-2.0-flash-lite", "Gemini 2.0 Flash Lite"),
+        AiModelInfo("gemini-1.5-flash", "Gemini 1.5 Flash"),
+        AiModelInfo("gemini-1.5-pro", "Gemini 1.5 Pro")
+    )
+
+    private var appContext: Context? = null
 
     private val _isAiEnabled = MutableStateFlow(false)
     val isAiEnabled: StateFlow<Boolean> = _isAiEnabled.asStateFlow()
@@ -64,7 +66,32 @@ object AiSettingsHelper {
     private val _selectedModel = MutableStateFlow(DEFAULT_GEMINI_MODEL)
     val selectedModel: StateFlow<String> = _selectedModel.asStateFlow()
 
+    private val _availableModels = MutableStateFlow<List<AiModelInfo>>(DEFAULT_MODELS)
+    val availableModels: StateFlow<List<AiModelInfo>> = _availableModels.asStateFlow()
+
+    private val _isLoadingModels = MutableStateFlow(false)
+    val isLoadingModels: StateFlow<Boolean> = _isLoadingModels.asStateFlow()
+
+    fun getModelDisplayName(modelId: String): String {
+        val found = _availableModels.value.find { it.id == modelId }
+        if (found != null) return found.displayName
+        return when (modelId) {
+            "gemini-3.7-flash" -> "Gemini 3.7 Flash"
+            "gemini-3.8-flash" -> "Gemini 3.8 Flash"
+            "gemini-2.5-flash" -> "Gemini 2.5 Flash"
+            "gemini-2.5-pro" -> "Gemini 2.5 Pro"
+            "gemini-2.0-flash" -> "Gemini 2.0 Flash"
+            "gemini-2.0-flash-lite" -> "Gemini 2.0 Flash Lite"
+            "gemini-1.5-flash" -> "Gemini 1.5 Flash"
+            "gemini-1.5-pro" -> "Gemini 1.5 Pro"
+            else -> modelId.removePrefix("models/").split("-").joinToString(" ") { word ->
+                word.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+            }
+        }
+    }
+
     fun init(context: Context) {
+        appContext = context.applicationContext
         if (!isAiSupported) {
             _isAiEnabled.value = false
             return
@@ -74,7 +101,20 @@ object AiSettingsHelper {
         val providerId = prefs.getString(KEY_AI_PROVIDER, AiProvider.GEMINI.id) ?: AiProvider.GEMINI.id
         _selectedProvider.value = AiProvider.fromId(providerId)
         _apiKey.value = prefs.getString(KEY_GEMINI_API_KEY, "") ?: ""
-        _selectedModel.value = prefs.getString(KEY_GEMINI_MODEL, DEFAULT_GEMINI_MODEL) ?: DEFAULT_GEMINI_MODEL
+
+        val savedModel = prefs.getString(KEY_GEMINI_MODEL, DEFAULT_GEMINI_MODEL) ?: DEFAULT_GEMINI_MODEL
+        _selectedModel.value = if (savedModel.startsWith("gemini-1.0") || savedModel == "gemini-pro") {
+            DEFAULT_GEMINI_MODEL
+        } else {
+            savedModel
+        }
+
+        val cached = loadCachedModels(context)
+        if (cached.isNotEmpty()) {
+            _availableModels.value = cached
+        } else {
+            _availableModels.value = DEFAULT_MODELS
+        }
     }
 
     fun setAiEnabled(context: Context, enabled: Boolean) {
@@ -104,6 +144,207 @@ object AiSettingsHelper {
     }
 
     /**
+     * Checks if a Gemini model supports photo / vision input.
+     * All modern Gemini 1.5, 2.0, 2.5, 3.x models that support generateContent are natively multimodal (vision).
+     * We filter out legacy text-only models and utility/embedding/imagen models.
+     */
+    fun isVisionSupportedGeminiModel(id: String, methods: List<String>): Boolean {
+        if (!methods.contains("generateContent")) return false
+        val lower = id.lowercase()
+        if (!lower.startsWith("gemini")) return false
+        if (lower == "gemini-pro" || lower.startsWith("gemini-1.0")) return false
+
+        val excludedKeywords = listOf(
+            "embedding",
+            "imagen",
+            "aqa",
+            "learnlm",
+            "robotics",
+            "computer-use",
+            "tts",
+            "speech",
+            "audio"
+        )
+        if (excludedKeywords.any { lower.contains(it) }) return false
+        return true
+    }
+
+    private fun isRecommendedModel(id: String): Boolean {
+        val lower = id.lowercase()
+        return lower == "gemini-3.7-flash" || (lower.contains("3.7") && lower.contains("flash"))
+    }
+
+    private fun getModelPriority(id: String): Int {
+        val lower = id.lowercase()
+        var score = 0
+        when {
+            lower.contains("3.8") -> score += 3800
+            lower.contains("3.7") -> score += 3700
+            lower.contains("3.0") || lower.contains("gemini-3") -> score += 3000
+            lower.contains("2.5") -> score += 2500
+            lower.contains("2.0") -> score += 2000
+            lower.contains("1.5") -> score += 1500
+            else -> score += 1000
+        }
+        if (lower.contains("flash")) score += 100
+        if (lower.contains("lite")) score -= 50
+        return score
+    }
+
+    fun parseModelsResponse(response: String): List<AiModelInfo> {
+        val json = JSONObject(response)
+        val modelsArray = json.optJSONArray("models") ?: return emptyList()
+        val rawList = mutableListOf<AiModelInfo>()
+        val baseModelIds = mutableSetOf<String>()
+
+        for (i in 0 until modelsArray.length()) {
+            val obj = modelsArray.optJSONObject(i) ?: continue
+            val rawName = obj.optString("name", "")
+            val id = rawName.removePrefix("models/")
+            if (id.isBlank()) continue
+
+            val methodsJson = obj.optJSONArray("supportedGenerationMethods")
+            val methods = mutableListOf<String>()
+            if (methodsJson != null) {
+                for (j in 0 until methodsJson.length()) {
+                    methods.add(methodsJson.optString(j))
+                }
+            }
+
+            if (isVisionSupportedGeminiModel(id, methods)) {
+                val rawDisplayName = obj.optString("displayName", "").trim()
+                val displayName = if (rawDisplayName.isNotBlank()) {
+                    rawDisplayName
+                } else {
+                    getModelDisplayName(id)
+                }
+                val isRec = isRecommendedModel(id)
+                rawList.add(AiModelInfo(id = id, displayName = displayName, isRecommended = isRec))
+                if (!id.matches(Regex(".+-\\d{3}$"))) {
+                    baseModelIds.add(id)
+                }
+            }
+        }
+
+        // Filter out dated numerical snapshot suffixes like gemini-2.0-flash-001 if base exists
+        val filtered = rawList.filter { model ->
+            val match = Regex("(.+)-\\d{3}$").matchEntire(model.id)
+            if (match != null) {
+                val base = match.groupValues[1]
+                !baseModelIds.contains(base)
+            } else {
+                true
+            }
+        }
+
+        val hasRecommended = filtered.any { it.isRecommended }
+        val finalList = if (!hasRecommended && filtered.isNotEmpty()) {
+            filtered.map {
+                if (it.id.contains("3.7")) it.copy(isRecommended = true) else it
+            }
+        } else {
+            filtered
+        }
+
+        return finalList.distinctBy { it.id }.sortedWith(
+            compareByDescending<AiModelInfo> { it.isRecommended }
+                .thenByDescending { getModelPriority(it.id) }
+                .thenBy { it.displayName }
+        )
+    }
+
+    private fun saveCachedModels(context: Context?, models: List<AiModelInfo>) {
+        val ctx = context ?: appContext ?: return
+        try {
+            val array = JSONArray()
+            for (m in models) {
+                val obj = JSONObject().apply {
+                    put("id", m.id)
+                    put("displayName", m.displayName)
+                    put("isRecommended", m.isRecommended)
+                }
+                array.put(obj)
+            }
+            val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().putString(KEY_CACHED_MODELS, array.toString()).apply()
+        } catch (_: Throwable) {}
+    }
+
+    private fun loadCachedModels(context: Context): List<AiModelInfo> {
+        try {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val jsonStr = prefs.getString(KEY_CACHED_MODELS, null) ?: return emptyList()
+            val array = JSONArray(jsonStr)
+            val list = mutableListOf<AiModelInfo>()
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val id = obj.getString("id")
+                val displayName = obj.getString("displayName")
+                val isRecommended = obj.optBoolean("isRecommended", false)
+                list.add(AiModelInfo(id = id, displayName = displayName, isRecommended = isRecommended))
+            }
+            if (list.isNotEmpty()) return list
+        } catch (_: Throwable) {}
+        return emptyList()
+    }
+
+    /**
+     * Fetch available Gemini models dynamically via the user's API key
+     */
+    suspend fun fetchAvailableModels(key: String, context: Context? = appContext): Result<List<AiModelInfo>> = withContext(Dispatchers.IO) {
+        if (!isAiSupported) {
+            return@withContext Result.failure(IllegalStateException("AI is disabled in this build flavor"))
+        }
+        val cleanKey = key.trim()
+        if (cleanKey.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("API key is empty"))
+        }
+
+        _isLoadingModels.value = true
+        var connection: HttpURLConnection? = null
+        try {
+            val url = URL("https://generativelanguage.googleapis.com/v1beta/models?key=$cleanKey")
+            connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12000
+                readTimeout = 12000
+                setRequestProperty("Content-Type", "application/json")
+            }
+
+            val responseCode = connection.responseCode
+            if (responseCode == HttpURLConnection.HTTP_OK) {
+                val reader = BufferedReader(InputStreamReader(connection.inputStream))
+                val response = reader.use { it.readText() }
+                val parsed = parseModelsResponse(response)
+                if (parsed.isNotEmpty()) {
+                    _availableModels.value = parsed
+                    saveCachedModels(context ?: appContext, parsed)
+                }
+                Result.success(parsed)
+            } else {
+                val errorStream = connection.errorStream
+                val errorResponse = errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                val errorMessage = try {
+                    val errorJson = JSONObject(errorResponse)
+                    errorJson.optJSONObject("error")?.optString("message") ?: "HTTP $responseCode"
+                } catch (_: Throwable) {
+                    "HTTP $responseCode"
+                }
+                Result.failure(Exception(errorMessage))
+            }
+        } catch (e: java.net.UnknownHostException) {
+            Result.failure(Exception("No internet connection or host unreachable"))
+        } catch (e: java.net.SocketTimeoutException) {
+            Result.failure(Exception("Connection timed out"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            _isLoadingModels.value = false
+            connection?.disconnect()
+        }
+    }
+
+    /**
      * Test connection to verify Gemini API key validity and model accessibility
      */
     suspend fun testGeminiConnection(key: String, model: String): Result<String> = withContext(Dispatchers.IO) {
@@ -117,7 +358,6 @@ object AiSettingsHelper {
 
         var connection: HttpURLConnection? = null
         try {
-            // Check API key validity via the Google Generative Language models endpoint
             val urlString = "https://generativelanguage.googleapis.com/v1beta/models?key=$cleanKey"
             val url = URL(urlString)
             connection = (url.openConnection() as HttpURLConnection).apply {
@@ -131,22 +371,17 @@ object AiSettingsHelper {
             if (responseCode == HttpURLConnection.HTTP_OK) {
                 val reader = BufferedReader(InputStreamReader(connection.inputStream))
                 val response = reader.use { it.readText() }
-                val json = JSONObject(response)
-                val modelsArray = json.optJSONArray("models")
 
-                var matchedDisplayName: String? = null
-                if (modelsArray != null) {
-                    for (i in 0 until modelsArray.length()) {
-                        val m = modelsArray.optJSONObject(i) ?: continue
-                        val name = m.optString("name", "")
-                        if (name.endsWith("/$model") || name == model) {
-                            matchedDisplayName = m.optString("displayName", getModelDisplayName(model))
-                            break
-                        }
-                    }
+                val parsed = parseModelsResponse(response)
+                if (parsed.isNotEmpty()) {
+                    _availableModels.value = parsed
+                    saveCachedModels(appContext, parsed)
                 }
 
-                Result.success(matchedDisplayName ?: getModelDisplayName(model))
+                val matchedDisplayName = parsed.find { it.id == model }?.displayName
+                    ?: getModelDisplayName(model)
+
+                Result.success(matchedDisplayName)
             } else {
                 val errorStream = connection.errorStream
                 val errorResponse = errorStream?.bufferedReader()?.use { it.readText() } ?: ""
