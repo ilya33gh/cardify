@@ -119,8 +119,9 @@ dependencies {
     // ZXing Barcode Scanning & Generator (100% FOSS)
     implementation(libs.zxing.core)
 
-    // Google ML Kit Barcode Scanning (Google distribution flavor only)
+    // Google ML Kit Barcode Scanning & Object Detection (Google distribution flavor only)
     "googleImplementation"(libs.google.mlkit.barcode.scanning)
+    "googleImplementation"(libs.google.mlkit.objectdetection)
 
     // Gson for JSON Export/Import
     implementation(libs.google.gson)

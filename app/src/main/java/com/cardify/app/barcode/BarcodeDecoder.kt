@@ -9,6 +9,14 @@ interface BarcodeDecoder {
     fun processImageProxyAsync(
         imageProxy: ImageProxy,
         onResult: (ScannedBarcodeResult?) -> Unit
+    ) {
+        processImageProxyAsync(imageProxy, true, onResult)
+    }
+
+    fun processImageProxyAsync(
+        imageProxy: ImageProxy,
+        autoClose: Boolean,
+        onResult: (ScannedBarcodeResult?) -> Unit
     )
 
     suspend fun processImageProxy(imageProxy: ImageProxy): ScannedBarcodeResult?

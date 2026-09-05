@@ -26,7 +26,15 @@ object BarcodeScannerHelper : BarcodeDecoder {
         imageProxy: ImageProxy,
         onResult: (ScannedBarcodeResult?) -> Unit
     ) {
-        delegate.processImageProxyAsync(imageProxy, onResult)
+        delegate.processImageProxyAsync(imageProxy, true, onResult)
+    }
+
+    override fun processImageProxyAsync(
+        imageProxy: ImageProxy,
+        autoClose: Boolean,
+        onResult: (ScannedBarcodeResult?) -> Unit
+    ) {
+        delegate.processImageProxyAsync(imageProxy, autoClose, onResult)
     }
 
     override suspend fun processImageProxy(imageProxy: ImageProxy): ScannedBarcodeResult? {

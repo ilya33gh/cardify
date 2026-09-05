@@ -19,6 +19,7 @@ coroutines = "1.9.0"
 biometric = "1.2.0-alpha05"
 coreSplashScreen = "1.0.1"
 mlkitBarcodeScanning = "17.3.0"
+mlkitObjectDetection = "17.0.2"
 
 [libraries]
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashScreen" }
@@ -52,8 +53,9 @@ androidx-camera-view = { group = "androidx.camera", name = "camera-view", versio
 # ZXing for Barcode generation
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 
-# Google ML Kit Barcode Scanning (for Google distribution flavor)
+# Google ML Kit Barcode Scanning & Object Detection (for Google distribution flavor)
 google-mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcodeScanning" }
+google-mlkit-objectdetection = { group = "com.google.mlkit", name = "object-detection", version.ref = "mlkitObjectDetection" }
 
 # Gson for JSON Export/Import
 google-gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }

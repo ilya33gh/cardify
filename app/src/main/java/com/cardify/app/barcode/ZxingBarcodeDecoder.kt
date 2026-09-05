@@ -51,6 +51,7 @@ class ZxingBarcodeDecoder : BarcodeDecoder {
 
     override fun processImageProxyAsync(
         imageProxy: ImageProxy,
+        autoClose: Boolean,
         onResult: (ScannedBarcodeResult?) -> Unit
     ) {
         try {
@@ -59,7 +60,9 @@ class ZxingBarcodeDecoder : BarcodeDecoder {
         } catch (_: Exception) {
             onResult(null)
         } finally {
-            imageProxy.close()
+            if (autoClose) {
+                imageProxy.close()
+            }
         }
     }
 

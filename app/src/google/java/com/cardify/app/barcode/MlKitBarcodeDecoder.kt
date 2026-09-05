@@ -27,11 +27,12 @@ class MlKitBarcodeDecoder : BarcodeDecoder {
     @OptIn(ExperimentalGetImage::class)
     override fun processImageProxyAsync(
         imageProxy: ImageProxy,
+        autoClose: Boolean,
         onResult: (ScannedBarcodeResult?) -> Unit
     ) {
         val mediaImage = imageProxy.image
         if (mediaImage == null) {
-            imageProxy.close()
+            if (autoClose) imageProxy.close()
             onResult(null)
             return
         }
@@ -46,7 +47,9 @@ class MlKitBarcodeDecoder : BarcodeDecoder {
                 onResult(null)
             }
             .addOnCompleteListener {
-                imageProxy.close()
+                if (autoClose) {
+                    imageProxy.close()
+                }
             }
     }
 

@@ -68,6 +68,19 @@ data class CardBounds(
 }
 
 /**
+ * Interface for real-time card bounds detection across flavors.
+ */
+interface CardBoundsDetector {
+    fun processFrame(
+        imageProxy: ImageProxy,
+        barcodeResult: ScannedBarcodeResult?,
+        autoClose: Boolean,
+        onResult: (CardBounds?) -> Unit
+    )
+    fun reset()
+}
+
+/**
  * Lightweight downsampled luminance data captured from ImageProxy before it gets closed.
  */
 class LuminanceSample(
@@ -272,6 +285,11 @@ class CardDetector {
                         val bottomEdge = averageAlongH(gradV, y2, x1, x2)
                         val leftEdge = averageAlongV(gradH, x1, y1, y2)
                         val rightEdge = averageAlongV(gradH, x2, y1, y2)
+
+                        // All 4 edges must have continuous contrast when searching without barcode
+                        val minEdge = minOf(topEdge, bottomEdge, leftEdge, rightEdge)
+                        if (minEdge < avgGrad * 0.7f && barcodeAnchor == null) continue
+
                         val borderAvg = (topEdge + bottomEdge + leftEdge + rightEdge) / 4f
 
                         var score = borderAvg / max(1f, avgGrad.toFloat())
@@ -312,7 +330,8 @@ class CardDetector {
         }
 
         // Return edge-detected card if confident, otherwise barcode anchor if available
-        return if (bestBox != null && bestScore >= 1.1f) {
+        val requiredScore = if (barcodeAnchor != null) 1.5f else 2.2f
+        return if (bestBox != null && bestScore >= requiredScore) {
             bestBox
         } else {
             barcodeAnchor

@@ -59,7 +59,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cardify.app.R
 import com.cardify.app.barcode.BarcodeScannerHelper
 import com.cardify.app.barcode.CardBounds
-import com.cardify.app.barcode.CardDetector
+import com.cardify.app.barcode.CardDetectorHelper
 import com.cardify.app.barcode.ScannedBarcodeResult
 import com.cardify.app.data.local.AiSettingsHelper
 import com.cardify.app.domain.model.AiCardRecognitionResult
@@ -90,7 +90,7 @@ fun AiCardCaptureScreen(
 
     var detectedCardBounds by remember { mutableStateOf<CardBounds?>(null) }
     var cameraRotatedResolution by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    val cardDetector = remember { CardDetector() }
+    val cardDetector = remember { CardDetectorHelper.createDetector() }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
 
     DisposableEffect(Unit) {
@@ -213,21 +213,21 @@ fun AiCardCaptureScreen(
 
                             imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
                                 try {
-                                    val lumSample = cardDetector.sampleLuminance(imageProxy)
                                     val rotation = imageProxy.imageInfo.rotationDegrees
                                     val rotW = if (rotation == 90 || rotation == 270) imageProxy.height else imageProxy.width
                                     val rotH = if (rotation == 90 || rotation == 270) imageProxy.width else imageProxy.height
                                     cameraRotatedResolution = Pair(rotW, rotH)
 
-                                    BarcodeScannerHelper.processImageProxyAsync(imageProxy) { result ->
-                                        if (result != null) {
-                                            viewModel.onBarcodeDetected(result)
+                                    BarcodeScannerHelper.processImageProxyAsync(imageProxy, autoClose = false) { barcodeResult ->
+                                        if (barcodeResult != null) {
+                                            viewModel.onBarcodeDetected(barcodeResult)
                                         }
-                                        val bounds = cardDetector.detectFromSample(lumSample, result?.boundingBox, rotW, rotH)
-                                        detectedCardBounds = bounds
+                                        cardDetector.processFrame(imageProxy, barcodeResult, autoClose = true) { bounds ->
+                                            detectedCardBounds = bounds
+                                        }
                                     }
                                 } catch (_: Throwable) {
-                                    imageProxy.close()
+                                    try { imageProxy.close() } catch (_: Throwable) {}
                                 }
                             }
 
