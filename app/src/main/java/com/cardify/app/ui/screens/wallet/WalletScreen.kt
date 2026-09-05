@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import kotlin.math.roundToInt
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
@@ -387,7 +388,10 @@ fun WalletScreen(
                                             coroutineScope.launch {
                                                 pagerState.animateScrollToPage(
                                                     page = targetPage,
-                                                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
+                                                    animationSpec = tween(
+                                                        durationMillis = 320,
+                                                        easing = CubicBezierEasing(0.35f, 0.0f, 0.15f, 1.0f)
+                                                    )
                                                 )
                                             }
                                         }

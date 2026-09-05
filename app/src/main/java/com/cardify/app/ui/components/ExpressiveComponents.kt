@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -1213,6 +1215,9 @@ fun AnimatedEmptyWalletState(
     }
 }
 
+// Material 3 Expressive Easing: smoothly accelerates and smoothly decelerates (non-linear ease-in-out)
+private val ExpressiveChipMovementEasing = CubicBezierEasing(0.35f, 0.0f, 0.15f, 1.0f)
+
 /**
  * Category Filter Row with Real-Time Synchronous Swipe Fill, Auto-Center Scrolling & Soft Spring Edge Collision
  */
@@ -1225,19 +1230,80 @@ fun CategoryFilterRow(
 ) {
     val listState = rememberLazyListState()
     val density = LocalDensity.current
+    val itemSizes = remember { mutableMapOf<Int, Int>() }
+    val spacingPx = with(density) { 8.dp.toPx() }
+    val contentPaddingStartPx = with(density) { 18.dp.toPx() }
+    val defaultItemWidthPx = with(density) { 96.dp.toPx() }
 
-    // Smoothly and gently scroll to center the active category without edge bounce
+    // Keep item sizes updated as items become visible
+    LaunchedEffect(listState.layoutInfo.visibleItemsInfo) {
+        listState.layoutInfo.visibleItemsInfo.forEach { item ->
+            itemSizes[item.index] = item.size
+        }
+    }
+
+    // Smooth non-linear scrolling with fluid acceleration and deceleration (not too long, ~320ms)
     LaunchedEffect(selectedCategoryIndex) {
         val layoutInfo = listState.layoutInfo
-        val viewportWidth = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
-        val itemInfo = layoutInfo.visibleItemsInfo.find { it.index == selectedCategoryIndex }
-        val itemSize = itemInfo?.size ?: with(density) { 90.dp.toPx() }.toInt()
-        val centerOffset = -(viewportWidth / 2 - itemSize / 2)
+        val viewportWidth = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat()
+        if (viewportWidth <= 0f) return@LaunchedEffect
 
-        listState.animateScrollToItem(
-            index = selectedCategoryIndex,
-            scrollOffset = centerOffset
-        )
+        val viewportCenter = layoutInfo.viewportStartOffset + viewportWidth / 2f
+        val visibleItem = layoutInfo.visibleItemsInfo.find { it.index == selectedCategoryIndex }
+
+        val delta: Float = if (visibleItem != null) {
+            val itemCenter = visibleItem.offset + visibleItem.size / 2f
+            itemCenter - viewportCenter
+        } else {
+            val avgSize = if (itemSizes.isNotEmpty()) itemSizes.values.average().toFloat() else defaultItemWidthPx
+            fun getWidth(idx: Int): Float = (itemSizes[idx]?.toFloat() ?: avgSize)
+
+            // Content coordinate of target item center
+            var targetCenter = contentPaddingStartPx
+            for (i in 0 until selectedCategoryIndex) {
+                targetCenter += getWidth(i) + spacingPx
+            }
+            targetCenter += getWidth(selectedCategoryIndex) / 2f
+
+            // Content coordinate of current viewport center
+            val firstIndex = listState.firstVisibleItemIndex
+            var currentContentStart = contentPaddingStartPx
+            for (i in 0 until firstIndex) {
+                currentContentStart += getWidth(i) + spacingPx
+            }
+            currentContentStart += listState.firstVisibleItemScrollOffset
+            val currentCenter = currentContentStart + viewportWidth / 2f
+
+            targetCenter - currentCenter
+        }
+
+        if (kotlin.math.abs(delta) > 1f) {
+            listState.animateScrollBy(
+                value = delta,
+                animationSpec = tween(
+                    durationMillis = 320,
+                    easing = ExpressiveChipMovementEasing
+                )
+            )
+
+            // Fine sub-pixel adjustment once the item is settled into the visible viewport
+            val finalItem = listState.layoutInfo.visibleItemsInfo.find { it.index == selectedCategoryIndex }
+            if (finalItem != null) {
+                val finalViewportWidth = (listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).toFloat()
+                val finalViewportCenter = listState.layoutInfo.viewportStartOffset + finalViewportWidth / 2f
+                val finalItemCenter = finalItem.offset + finalItem.size / 2f
+                val finalDelta = finalItemCenter - finalViewportCenter
+                if (kotlin.math.abs(finalDelta) > 2f) {
+                    listState.animateScrollBy(
+                        value = finalDelta,
+                        animationSpec = tween(
+                            durationMillis = 120,
+                            easing = ExpressiveChipMovementEasing
+                        )
+                    )
+                }
+            }
+        }
     }
 
     LazyRow(
@@ -1253,7 +1319,8 @@ fun CategoryFilterRow(
                 isSelected = isSelected,
                 onClick = { onSelectCategory(null) },
                 label = stringResource(R.string.all_categories),
-                icon = Icons.Rounded.Apps
+                icon = Icons.Rounded.Apps,
+                modifier = Modifier.onSizeChanged { size -> itemSizes[0] = size.width }
             )
         }
 
@@ -1267,7 +1334,8 @@ fun CategoryFilterRow(
                 isSelected = isSelected,
                 onClick = { onSelectCategory(category.id) },
                 label = displayName,
-                icon = getCategoryIcon(category.iconName)
+                icon = getCategoryIcon(category.iconName),
+                modifier = Modifier.onSizeChanged { size -> itemSizes[chipIndex] = size.width }
             )
         }
     }
@@ -1278,7 +1346,8 @@ fun GooglePillChip(
     isSelected: Boolean,
     onClick: () -> Unit,
     label: String,
-    icon: ImageVector
+    icon: ImageVector,
+    modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
 
@@ -1287,48 +1356,48 @@ fun GooglePillChip(
 
     val animatedBg by animateColorAsState(
         targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
-        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 280, easing = ExpressiveChipMovementEasing),
         label = "chipBg"
     )
     val animatedContent by animateColorAsState(
         targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 280, easing = ExpressiveChipMovementEasing),
         label = "chipContent"
     )
 
-    // Smooth subtle elastic pulse from center on selection or repeat click that returns to normal size
-    val pulseScaleX = remember { Animatable(1f) }
+    // Smooth subtle elastic pulse on selection or repeat click that returns to normal size
+    val pulseScale = remember { Animatable(1f) }
     var clickTrigger by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(isSelected) {
         if (isSelected) {
-            pulseScaleX.animateTo(
-                targetValue = 1.07f,
-                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
+            pulseScale.animateTo(
+                targetValue = 1.04f,
+                animationSpec = tween(durationMillis = 110, easing = ExpressiveChipMovementEasing)
             )
-            pulseScaleX.animateTo(
+            pulseScale.animateTo(
                 targetValue = 1.0f,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium
                 )
             )
         } else {
-            pulseScaleX.snapTo(1f)
+            pulseScale.snapTo(1f)
         }
     }
 
     LaunchedEffect(clickTrigger) {
         if (clickTrigger > 0) {
-            pulseScaleX.animateTo(
-                targetValue = 1.07f,
-                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
+            pulseScale.animateTo(
+                targetValue = 1.04f,
+                animationSpec = tween(durationMillis = 110, easing = ExpressiveChipMovementEasing)
             )
-            pulseScaleX.animateTo(
+            pulseScale.animateTo(
                 targetValue = 1.0f,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium
                 )
             )
         }
@@ -1345,12 +1414,13 @@ fun GooglePillChip(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         border = null,
-        modifier = Modifier
+        modifier = modifier
             .height(40.dp)
             .zIndex(if (isSelected) 2f else 1f)
             .graphicsLayer {
-                scaleX = pulseScaleX.value
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
+                scaleX = pulseScale.value
+                scaleY = pulseScale.value
+                transformOrigin = TransformOrigin.Center
             }
     ) {
         Row(
