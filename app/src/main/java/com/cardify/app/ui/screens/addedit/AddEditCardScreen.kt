@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
@@ -88,8 +89,8 @@ fun AddEditCardScreen(
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val density = LocalDensity.current
     val maxCollapsePx = with(density) { 88.dp.toPx() }
-    val collapseFraction by remember {
-        derivedStateOf {
+    val collapseFractionProvider = remember(scrollState, maxCollapsePx) {
+        {
             (scrollState.value.toFloat() / maxCollapsePx).coerceIn(0f, 1f)
         }
     }
@@ -119,7 +120,14 @@ fun AddEditCardScreen(
                     contentAlignment = Alignment.TopCenter
                 ) {
                     Column {
-                        Spacer(modifier = Modifier.height(88.dp * (1f - collapseFraction)))
+                        Spacer(
+                            modifier = Modifier.layout { measurable, constraints ->
+                                val fraction = collapseFractionProvider()
+                                val h = (88.dp * (1f - fraction)).roundToPx()
+                                val p = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                                layout(p.width, h) { p.place(0, 0) }
+                            }
+                        )
                         CardPreviewCard(
                             title = uiState.title,
                             barcodeValue = uiState.barcodeValue,
@@ -192,7 +200,7 @@ fun AddEditCardScreen(
             else
                 stringResource(R.string.new_card_title),
             onNavigateBack = onNavigateBack,
-            collapseFraction = collapseFraction,
+            collapseFractionProvider = collapseFractionProvider,
             modifier = Modifier.align(Alignment.TopCenter),
             actions = {
                 AnimatedFavoriteIconButton(

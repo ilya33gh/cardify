@@ -1,9 +1,5 @@
 package com.cardify.app.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -12,33 +8,37 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.cardify.app.R
 import com.cardify.app.ui.theme.GoogleSansFlexDisplay
-import com.cardify.app.ui.theme.GoogleSansFlexFamily
 
 /**
- * Material 3 Expressive Large Collapsing Header with 120fps fluid morphing.
+ * Material 3 Expressive Large Collapsing Header with 120fps fluid GPU morphing.
  *
  * Expanded state:
  * - Back button & Actions at top row (56.dp).
- * - Title (34.sp, FontWeight.Black) strictly centered vertically between back button and content.
+ * - Title (34.sp, FontWeight.SemiBold) centered vertically between back button and content.
  *
  * Collapsed state:
  * - Top bar has height (56.dp + statusBarHeight) with surface background.
- * - Back button in distinct circle with subtle border so it never blends with the background.
- * - Title (20.sp, FontWeight.Bold) aligned strictly on the same vertical center line as the back button.
+ * - Back button in distinct circle with subtle background so it never blends with the background.
+ * - Title (scaled to 20.sp on GPU) aligned strictly on the same vertical center line as the back button.
  */
 @Composable
 fun M3ExpressiveCollapsingHeader(
     title: String,
     onNavigateBack: () -> Unit,
-    collapseFraction: Float,
+    collapseFractionProvider: () -> Float,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
@@ -46,17 +46,8 @@ fun M3ExpressiveCollapsingHeader(
 
     val topBarContentHeight = 56.dp
     val expandedExtraHeight = 88.dp
-    val totalHeight = topBarContentHeight + (expandedExtraHeight * (1f - collapseFraction)) + statusBarHeight
-
-    val titleFontSize = (34 - (14 * collapseFraction)).sp
-    val titleStartX = (20 + (44 * collapseFraction)).dp
-
-    // In expanded state (t=0): Y = statusBarHeight + 56.dp + (88.dp - 44.dp) / 2 = statusBarHeight + 78.dp
-    // In collapsed state (t=1): Y = statusBarHeight + (56.dp - 28.dp) / 2 = statusBarHeight + 14.dp
-    val titleTopY = statusBarHeight + (78.dp * (1f - collapseFraction)) + (14.dp * collapseFraction)
 
     val containerColor = MaterialTheme.colorScheme.surfaceContainer
-    val bgAlpha = collapseFraction.coerceIn(0f, 1f)
 
     // Circle background for back button: smoothly lerped directly with collapseFraction (darker in dark/OLED mode)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -65,21 +56,30 @@ fun M3ExpressiveCollapsingHeader(
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
+    val expandedCircleColor = MaterialTheme.colorScheme.surfaceContainerHighest
 
-    val backButtonBg = androidx.compose.ui.graphics.lerp(
-        MaterialTheme.colorScheme.surfaceContainerHighest,
-        collapsedCircleColor,
-        collapseFraction
-    )
-
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(totalHeight),
-        color = containerColor.copy(alpha = bgAlpha),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        border = null
+            .clipToBounds()
+            .layout { measurable, constraints ->
+                val fraction = collapseFractionProvider().coerceIn(0f, 1f)
+                val currentHeight = topBarContentHeight + (expandedExtraHeight * (1f - fraction)) + statusBarHeight
+                val heightPx = currentHeight.roundToPx()
+                val placeable = measurable.measure(
+                    constraints.copy(
+                        minHeight = heightPx.coerceIn(constraints.minHeight, constraints.maxHeight),
+                        maxHeight = heightPx.coerceIn(constraints.minHeight, constraints.maxHeight)
+                    )
+                )
+                layout(placeable.width, heightPx) {
+                    placeable.place(0, 0)
+                }
+            }
+            .drawBehind {
+                val bgAlpha = collapseFractionProvider().coerceIn(0f, 1f)
+                drawRect(containerColor.copy(alpha = bgAlpha))
+            }
     ) {
         Box(
             modifier = Modifier
@@ -94,22 +94,27 @@ fun M3ExpressiveCollapsingHeader(
                     .size(44.dp)
                     .align(Alignment.TopStart)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = backButtonBg,
-                    border = null,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                    modifier = Modifier.size(40.dp)
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .drawBehind {
+                            val fraction = collapseFractionProvider().coerceIn(0f, 1f)
+                            val backButtonBg = androidx.compose.ui.graphics.lerp(
+                                expandedCircleColor,
+                                collapsedCircleColor,
+                                fraction
+                            )
+                            drawRect(backButtonBg)
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.back_action),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.back_action),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
 
@@ -124,21 +129,54 @@ fun M3ExpressiveCollapsingHeader(
                 content = actions
             )
 
-            // Interpolated Title
+            // Interpolated Title via GPU scale and layout offset (zero CPU font remeasurement)
             Text(
                 text = title,
                 style = MaterialTheme.typography.displaySmall.copy(
                     fontFamily = GoogleSansFlexDisplay,
-                    fontWeight = if (collapseFraction > 0.6f) FontWeight.Medium else FontWeight.SemiBold,
-                    fontSize = titleFontSize
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 34.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .offset(x = titleStartX, y = titleTopY - statusBarHeight)
+                    .offset {
+                        val fraction = collapseFractionProvider().coerceIn(0f, 1f)
+                        val xPx = (20.dp + (44.dp * fraction)).roundToPx()
+                        val yDp = (78.dp * (1f - fraction)) + (6.dp * fraction)
+                        val yPx = yDp.roundToPx()
+                        IntOffset(xPx, yPx)
+                    }
+                    .graphicsLayer {
+                        val fraction = collapseFractionProvider().coerceIn(0f, 1f)
+                        val scale = 1f - (1f - 20f / 34f) * fraction
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
             )
         }
     }
+}
+
+/**
+ * Backward-compatible overload for callers passing a Float directly.
+ */
+@Composable
+fun M3ExpressiveCollapsingHeader(
+    title: String,
+    onNavigateBack: () -> Unit,
+    collapseFraction: Float,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    M3ExpressiveCollapsingHeader(
+        title = title,
+        onNavigateBack = onNavigateBack,
+        collapseFractionProvider = { collapseFraction },
+        modifier = modifier,
+        actions = actions
+    )
 }

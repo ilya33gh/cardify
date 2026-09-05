@@ -171,8 +171,8 @@ fun SettingsScreen(
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val density = LocalDensity.current
     val maxCollapsePx = with(density) { 88.dp.toPx() }
-    val collapseFraction by remember {
-        derivedStateOf {
+    val collapseFractionProvider = remember(lazyListState, maxCollapsePx) {
+        {
             if (lazyListState.firstVisibleItemIndex == 0) {
                 (lazyListState.firstVisibleItemScrollOffset / maxCollapsePx).coerceIn(0f, 1f)
             } else {
@@ -192,14 +192,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 760.dp)
-                .padding(horizontal = windowSizeInfo.horizontalPadding)
-                .pointerInput(revealedCategoryId) {
-                    if (revealedCategoryId != null) {
-                        detectTapGestures {
-                            revealedCategoryId = null
-                        }
-                    }
-                },
+                .padding(horizontal = windowSizeInfo.horizontalPadding),
             verticalArrangement = Arrangement.spacedBy(20.dp),
             contentPadding = PaddingValues(top = statusBarHeight + 56.dp, bottom = 48.dp)
         ) {
@@ -1592,7 +1585,7 @@ fun SettingsScreen(
         M3ExpressiveCollapsingHeader(
             title = stringResource(R.string.settings_title),
             onNavigateBack = onNavigateBack,
-            collapseFraction = collapseFraction,
+            collapseFractionProvider = collapseFractionProvider,
             modifier = Modifier.align(Alignment.TopCenter)
         )
     }
