@@ -9,6 +9,7 @@ import com.cardify.app.data.repository.CardRepository
 import com.cardify.app.data.repository.CategoryRepository
 import com.cardify.app.domain.model.CardCategory
 import com.cardify.app.domain.model.LoyaltyCard
+import com.cardify.app.domain.util.CardSearchHelper
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -149,11 +150,7 @@ class WalletViewModel(
 
         // Cards matching search query (unrestricted by favorite tab for smooth transition scenes)
         val allSearchFiltered = allCards.filter { card ->
-            filter.searchQuery.isBlank() ||
-                    card.title.contains(filter.searchQuery, ignoreCase = true) ||
-                    card.barcodeValue.contains(filter.searchQuery, ignoreCase = true) ||
-                    card.notes.contains(filter.searchQuery, ignoreCase = true) ||
-                    (card.categoryName?.contains(filter.searchQuery, ignoreCase = true) == true)
+            CardSearchHelper.matchesStandard(card, filter.searchQuery)
         }
 
         // Base cards matching favorites filter

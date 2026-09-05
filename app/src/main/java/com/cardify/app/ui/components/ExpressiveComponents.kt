@@ -365,7 +365,8 @@ fun CompactCardifyCardItem(
     totalCount: Int = 1,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    matchReason: String? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -444,6 +445,20 @@ fun CompactCardifyCardItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (!matchReason.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = matchReason,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = OnestFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             if (card.isFavorite) {
@@ -493,7 +508,8 @@ fun ExpressiveLoyaltyCardRow(
     modifier: Modifier = Modifier,
     searchQuery: String = "",
     index: Int = 0,
-    totalCount: Int = 1
+    totalCount: Int = 1,
+    matchReason: String? = null
 ) {
     CompactCardifyCardItem(
         card = card,
@@ -501,7 +517,8 @@ fun ExpressiveLoyaltyCardRow(
         modifier = modifier,
         searchQuery = searchQuery,
         index = index,
-        totalCount = totalCount
+        totalCount = totalCount,
+        matchReason = matchReason
     )
 }
 
