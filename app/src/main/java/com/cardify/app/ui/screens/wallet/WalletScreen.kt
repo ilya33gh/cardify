@@ -1,12 +1,15 @@
 package com.cardify.app.ui.screens.wallet
 
 import android.content.Context
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.activity.compose.BackHandler
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -178,6 +181,7 @@ fun WalletScreen(
 
     val pagerState = rememberPagerState(initialPage = initialPage) { pageCount }
     var manualTapTargetIndex by remember { mutableStateOf<Int?>(null) }
+    var activeScrollDistance by remember { mutableIntStateOf(1) }
 
     val activeCategoryIndex by remember(categoriesList) {
         derivedStateOf {
@@ -197,6 +201,7 @@ fun WalletScreen(
     LaunchedEffect(pagerState.settledPage, pagerState.isScrollInProgress) {
         if (!pagerState.isScrollInProgress) {
             manualTapTargetIndex = null
+            activeScrollDistance = 1
         }
     }
 
@@ -385,6 +390,7 @@ fun WalletScreen(
                                         }
                                         manualTapTargetIndex = targetPage
                                         val distance = kotlin.math.abs(targetPage - pagerState.currentPage)
+                                        activeScrollDistance = distance.coerceAtLeast(1)
                                         if (pagerState.currentPage != targetPage && distance > 0) {
                                             // Compact non-linear duration: snappy for neighbors (250ms), fast & energetic for distant jumps (285-360ms)
                                             val duration = when (distance) {
@@ -491,7 +497,38 @@ fun WalletScreen(
                                         beyondViewportPageCount = 1,
                                         modifier = Modifier.fillMaxSize()
                                     ) { page ->
-                                        // Calculate page cards with favorites pinned to the top
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    // Apply subtle motionblur ONLY when moving across distant categories (distance >= 2, i.e. "от через 1")
+                                                    if (activeScrollDistance >= 2 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                                        val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                                        val absOffset = kotlin.math.abs(pageOffset)
+                                                        if (absOffset in 0.04f..1.0f) {
+                                                            val motionFactor = (1f - kotlin.math.abs(absOffset - 0.5f) * 2f).coerceIn(0f, 1f)
+                                                            val maxBlurPx = with(density) { 8.dp.toPx() }
+                                                            val blurRadius = motionFactor * maxBlurPx
+                                                            if (blurRadius > 1.2f) {
+                                                                renderEffect = RenderEffect.createBlurEffect(
+                                                                    blurRadius,
+                                                                    0.01f,
+                                                                    Shader.TileMode.CLAMP
+                                                                ).asComposeRenderEffect()
+                                                            } else {
+                                                                renderEffect = null
+                                                            }
+                                                        } else {
+                                                            renderEffect = null
+                                                        }
+                                                    } else {
+                                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                                            renderEffect = null
+                                                        }
+                                                    }
+                                                }
+                                        ) {
+                                            // Calculate page cards with favorites pinned to the top
                                             val pageCards = remember(uiState.allCards, page, categoriesList, uiState.sortOrder, uiState.isSortAscending) {
                                             val rawCards = if (page == 0) {
                                                 uiState.allCards
@@ -657,6 +694,7 @@ fun WalletScreen(
                                             }
                                         }
                                     }
+                                }
                                 }
                             }
                         }
