@@ -172,8 +172,7 @@ class ZxingBarcodeDecoder : BarcodeDecoder {
         try {
             val binaryBitmap = BinaryBitmap(HybridBinarizer(source))
             val zxingResult = reader.decodeWithState(binaryBitmap)
-            val format = BarcodeGenerator.mapFromZXingFormat(zxingResult.barcodeFormat)
-            return ScannedBarcodeResult(zxingResult.text, format)
+            return toScannedBarcodeResult(zxingResult)
         } catch (_: Exception) {
             reader.reset()
         }
@@ -182,8 +181,7 @@ class ZxingBarcodeDecoder : BarcodeDecoder {
         try {
             val binaryBitmap = BinaryBitmap(GlobalHistogramBinarizer(source))
             val zxingResult = reader.decodeWithState(binaryBitmap)
-            val format = BarcodeGenerator.mapFromZXingFormat(zxingResult.barcodeFormat)
-            return ScannedBarcodeResult(zxingResult.text, format)
+            return toScannedBarcodeResult(zxingResult)
         } catch (_: Exception) {
             reader.reset()
         }
@@ -192,12 +190,27 @@ class ZxingBarcodeDecoder : BarcodeDecoder {
         try {
             val binaryBitmap = BinaryBitmap(HybridBinarizer(source.invert()))
             val zxingResult = reader.decodeWithState(binaryBitmap)
-            val format = BarcodeGenerator.mapFromZXingFormat(zxingResult.barcodeFormat)
-            return ScannedBarcodeResult(zxingResult.text, format)
+            return toScannedBarcodeResult(zxingResult)
         } catch (_: Exception) {
             reader.reset()
         }
 
         return null
+    }
+
+    private fun toScannedBarcodeResult(zxingResult: com.google.zxing.Result): ScannedBarcodeResult {
+        val format = BarcodeGenerator.mapFromZXingFormat(zxingResult.barcodeFormat)
+        val points = zxingResult.resultPoints
+        val rect = if (!points.isNullOrEmpty()) {
+            val minX = points.minOf { it.x }.toInt()
+            val maxX = points.maxOf { it.x }.toInt()
+            val minY = points.minOf { it.y }.toInt()
+            val maxY = points.maxOf { it.y }.toInt()
+            val w = maxOf(2, maxX - minX)
+            val h = maxOf(2, maxY - minY)
+            val padY = if (h < w / 4) w / 4 else 4
+            android.graphics.Rect(minX - 4, minY - padY, maxX + 4, maxY + padY)
+        } else null
+        return ScannedBarcodeResult(zxingResult.text, format, rect)
     }
 }

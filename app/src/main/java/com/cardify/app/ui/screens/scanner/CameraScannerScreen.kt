@@ -13,9 +13,10 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
@@ -23,20 +24,26 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cardify.app.R
 import com.cardify.app.barcode.BarcodeScannerHelper
+import com.cardify.app.barcode.CardBounds
+import com.cardify.app.barcode.ScannedBarcodeResult
 import com.cardify.app.ui.components.rememberHapticHelper
-import com.cardify.app.ui.theme.ExpressiveButtonShape
+import com.cardify.app.ui.theme.OnestFamily
 import com.cardify.app.ui.theme.PillShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -56,6 +63,8 @@ fun CameraScannerScreen(
     val isProcessing by viewModel.isProcessing.collectAsState()
 
     var isCameraActive by remember { mutableStateOf(false) }
+    var detectedBarcodeResult by remember { mutableStateOf<ScannedBarcodeResult?>(null) }
+    var cameraRotatedResolution by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     val safeOnNavigateBack: () -> Unit = {
         isCameraActive = false
@@ -107,6 +116,7 @@ fun CameraScannerScreen(
     // Defer camera hardware initialization until slide transition settles (250ms)
     LaunchedEffect(Unit) {
         viewModel.resetScanner()
+        detectedBarcodeResult = null
         if (hasCameraPermission) {
             delay(250)
             isCameraActive = true
@@ -142,7 +152,9 @@ fun CameraScannerScreen(
             if (isCameraActive) {
                 AndroidView(
                     factory = { ctx ->
-                        val previewView = PreviewView(ctx)
+                        val previewView = PreviewView(ctx).apply {
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                        }
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
                         val cameraExecutor = Executors.newSingleThreadExecutor()
 
@@ -158,10 +170,20 @@ fun CameraScannerScreen(
                                 .build()
 
                             imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
-                                BarcodeScannerHelper.processImageProxyAsync(imageProxy) { result ->
-                                    if (result != null) {
-                                        viewModel.onBarcodeDetected(result, ctx)
+                                try {
+                                    val rotation = imageProxy.imageInfo.rotationDegrees
+                                    val rotW = if (rotation == 90 || rotation == 270) imageProxy.height else imageProxy.width
+                                    val rotH = if (rotation == 90 || rotation == 270) imageProxy.width else imageProxy.height
+                                    cameraRotatedResolution = Pair(rotW, rotH)
+
+                                    BarcodeScannerHelper.processImageProxyAsync(imageProxy) { result ->
+                                        if (result != null) {
+                                            detectedBarcodeResult = result
+                                            viewModel.onBarcodeDetected(result, ctx)
+                                        }
                                     }
+                                } catch (_: Throwable) {
+                                    imageProxy.close()
                                 }
                             }
 
@@ -192,8 +214,11 @@ fun CameraScannerScreen(
                 }
             }
 
-            // Scanner Target Reticle & Laser animation
-            ScannerOverlay()
+            // Telegram-style Barcode Reticle & Laser Viewfinder
+            TelegramBarcodeViewfinder(
+                barcodeResult = detectedBarcodeResult,
+                cameraResolution = cameraRotatedResolution
+            )
         } else {
             // Permission Request State
             Column(
@@ -242,7 +267,7 @@ fun CameraScannerScreen(
             }
         }
 
-        // Top App Bar Controls
+        // Top App Bar Controls (styled identically to AI-scan)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -259,6 +284,33 @@ fun CameraScannerScreen(
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = 0.5f))
             ) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
+            }
+
+            // Mode Badge
+            Surface(
+                shape = PillShape,
+                color = Color.Black.copy(alpha = 0.6f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.QrCodeScanner,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.scan_action),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = OnestFamily
+                        ),
+                        color = Color.White
+                    )
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -293,14 +345,14 @@ fun CameraScannerScreen(
             }
         }
 
-        // Bottom Controls Bar: Gallery & File Pickers
+        // Bottom Controls Bar (styled identically to AI-scan)
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .fillMaxWidth()
                 .widthIn(max = 500.dp)
-                .padding(16.dp),
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             shape = PillShape,
             color = Color.Black.copy(alpha = 0.65f),
             tonalElevation = 6.dp
@@ -308,51 +360,49 @@ fun CameraScannerScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
+                FilledTonalButton(
                     onClick = {
                         hapticHelper.performClick()
                         galleryLauncher.launch("image/*")
                     },
-                    shape = ExpressiveButtonShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White.copy(alpha = 0.15f),
+                    shape = PillShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = Color.White.copy(alpha = 0.18f),
                         contentColor = Color.White
                     ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
                 ) {
                     Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.gallery_action),
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
+                        fontFamily = OnestFamily
                     )
                 }
 
-                Button(
+                FilledTonalButton(
                     onClick = {
                         hapticHelper.performClick()
                         fileLauncher.launch(arrayOf("image/*", "application/pdf"))
                     },
-                    shape = ExpressiveButtonShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White.copy(alpha = 0.15f),
+                    shape = PillShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = Color.White.copy(alpha = 0.18f),
                         contentColor = Color.White
                     ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
                 ) {
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.files_action),
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
+                        fontFamily = OnestFamily
                     )
                 }
             }
@@ -382,60 +432,269 @@ fun CameraScannerScreen(
     }
 }
 
+/**
+ * Modern Telegram-style barcode/QR scanner overlay:
+ * - Stays centered while searching (does NOT follow card boundaries).
+ * - Dynamically snaps onto and highlights the QR/barcode itself when detected.
+ */
 @Composable
-private fun ScannerOverlay() {
+private fun TelegramBarcodeViewfinder(
+    barcodeResult: ScannedBarcodeResult?,
+    cameraResolution: Pair<Int, Int>?
+) {
+    val density = LocalDensity.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val isDetected = barcodeResult != null
+
     val infiniteTransition = rememberInfiniteTransition(label = "laserAnim")
     val laserProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
+            animation = tween(2000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         ),
         label = "laserPosition"
     )
 
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val minDim = minOf(size.width, size.height)
-        val boxWidth = if (size.width > size.height) {
-            // Landscape mode
-            (size.height * 0.75f).coerceIn(240.dp.toPx(), 480.dp.toPx())
-        } else {
-            // Portrait / Square mode
-            (size.width * 0.80f).coerceIn(240.dp.toPx(), 420.dp.toPx())
-        }
-        val boxHeight = boxWidth * 0.62f
-        val left = (size.width - boxWidth) / 2
-        val top = (size.height - boxHeight) / 2
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val screenW = maxWidth
+        val screenH = maxHeight
+        val screenWPx = with(density) { screenW.toPx() }
+        val screenHPx = with(density) { screenH.toPx() }
 
-        // Frame corners
-        val cornerLength = 36.dp.toPx()
-        val strokeWidth = 4.dp.toPx()
-        val cornerColor = Color.White
+        // Default centered scanning window
+        val defaultWidthPx = screenWPx * 0.82f
+        val defaultHeightPx = defaultWidthPx * 0.62f
+        val defaultLeftPx = (screenWPx - defaultWidthPx) / 2f
+        val defaultTopPx = (screenHPx - defaultHeightPx) / 2f - with(density) { 36.dp.toPx() }
+
+        val targetLeftPx: Float
+        val targetTopPx: Float
+        val targetWidthPx: Float
+        val targetHeightPx: Float
+
+        if (barcodeResult?.boundingBox != null && cameraResolution != null) {
+            val box = barcodeResult.boundingBox
+            val rotW = cameraResolution.first
+            val rotH = cameraResolution.second
+
+            val normLeft = box.left.toFloat() / rotW
+            val normTop = box.top.toFloat() / rotH
+            val normWidth = box.width().toFloat() / rotW
+            val normHeight = box.height().toFloat() / rotH
+
+            val rawBounds = CardBounds(normLeft, normTop, normWidth, normHeight)
+            val screenBounds = rawBounds.toScreenBounds(screenWPx, screenHPx, rotW, rotH)
+
+            // Add Telegram-style comfortable padding around the barcode
+            val padPx = with(density) { 24.dp.toPx() }
+            val minSizePx = with(density) { 90.dp.toPx() }
+            val codeW = (screenWPx * screenBounds.width + padPx * 2).coerceIn(minSizePx, screenWPx * 0.95f)
+            val codeH = (screenHPx * screenBounds.height + padPx * 2).coerceIn(minSizePx * 0.45f, screenHPx * 0.85f)
+
+            val centerX = screenWPx * screenBounds.centerX
+            val centerY = screenHPx * screenBounds.centerY
+
+            targetWidthPx = codeW
+            targetHeightPx = codeH
+            targetLeftPx = centerX - codeW / 2f
+            targetTopPx = centerY - codeH / 2f
+        } else {
+            targetWidthPx = defaultWidthPx
+            targetHeightPx = defaultHeightPx
+            targetLeftPx = defaultLeftPx
+            targetTopPx = defaultTopPx
+        }
+
+        val animLeft by animateFloatAsState(
+            targetValue = targetLeftPx,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+            label = "t_left"
+        )
+        val animTop by animateFloatAsState(
+            targetValue = targetTopPx,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+            label = "t_top"
+        )
+        val animWidth by animateFloatAsState(
+            targetValue = targetWidthPx,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+            label = "t_width"
+        )
+        val animHeight by animateFloatAsState(
+            targetValue = targetHeightPx,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+            label = "t_height"
+        )
+
+        val frameLeftDp = with(density) { animLeft.toDp() }
+        val frameTopDp = with(density) { animTop.toDp() }
+        val frameWidthDp = with(density) { animWidth.toDp() }
+        val frameHeightDp = with(density) { animHeight.toDp() }
+
+        // Telegram-style Highlight Reticle
+        Box(
+            modifier = Modifier
+                .offset(x = frameLeftDp, y = frameTopDp)
+                .size(width = frameWidthDp, height = frameHeightDp)
+        ) {
+            val borderColor = if (isDetected) primaryColor else Color.White.copy(alpha = 0.75f)
+            val borderWidth = if (isDetected) 3.dp else 2.dp
+            val cornerRadius = if (isDetected) 18.dp else 24.dp
+
+            // Ambient glow when barcode is detected
+            if (isDetected) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .shadow(
+                            elevation = 16.dp,
+                            shape = RoundedCornerShape(cornerRadius),
+                            spotColor = primaryColor,
+                            ambientColor = primaryColor
+                        )
+                )
+            }
+
+            // Main Border
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .border(
+                        width = borderWidth,
+                        color = borderColor,
+                        shape = RoundedCornerShape(cornerRadius)
+                    )
+            )
+
+            // Scanning Laser Line (only when actively searching)
+            if (!isDetected) {
+                val laserY = frameHeightDp * laserProgress
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(y = laserY)
+                        .height(3.dp)
+                        .padding(horizontal = 12.dp)
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    primaryColor.copy(alpha = 0.7f),
+                                    primaryColor,
+                                    primaryColor.copy(alpha = 0.7f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+            }
+
+            // Corner accent ticks
+            ReticleCornerTicks(
+                color = borderColor,
+                strokeWidth = if (isDetected) 3.5.dp else 2.5.dp,
+                cornerLength = if (isDetected) 20.dp else 24.dp
+            )
+        }
+
+        // Status badge / Hint text
+        if (barcodeResult != null) {
+            val is2D = barcodeResult.format.is2D
+            val labelText = if (is2D) {
+                stringResource(R.string.scanner_qr_detected)
+            } else {
+                stringResource(R.string.scanner_barcode_detected)
+            }
+
+            val badgeTopDp = (frameTopDp + frameHeightDp + 16.dp).coerceIn(
+                80.dp,
+                screenH - with(density) { 140.dp }
+            )
+
+            Surface(
+                shape = PillShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = badgeTopDp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = labelText,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = OnestFamily
+                        )
+                    )
+                }
+            }
+        } else {
+            // Hint below central frame
+            val hintTopDp = (frameTopDp + frameHeightDp + 20.dp).coerceIn(
+                80.dp,
+                screenH - with(density) { 140.dp }
+            )
+            Surface(
+                shape = PillShape,
+                color = Color.Black.copy(alpha = 0.55f),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = hintTopDp)
+            ) {
+                Text(
+                    text = stringResource(R.string.scanner_hint_align_barcode),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = OnestFamily
+                    ),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReticleCornerTicks(
+    color: Color,
+    strokeWidth: Dp,
+    cornerLength: Dp
+) {
+    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+        val strokePx = strokeWidth.toPx()
+        val lengthPx = cornerLength.toPx()
+        val w = size.width
+        val h = size.height
 
         // Top-left
-        drawLine(cornerColor, Offset(left, top), Offset(left + cornerLength, top), strokeWidth)
-        drawLine(cornerColor, Offset(left, top), Offset(left, top + cornerLength), strokeWidth)
+        drawLine(color, Offset(0f, 0f), Offset(lengthPx, 0f), strokePx)
+        drawLine(color, Offset(0f, 0f), Offset(0f, lengthPx), strokePx)
 
         // Top-right
-        drawLine(cornerColor, Offset(left + boxWidth, top), Offset(left + boxWidth - cornerLength, top), strokeWidth)
-        drawLine(cornerColor, Offset(left + boxWidth, top), Offset(left + boxWidth, top + cornerLength), strokeWidth)
+        drawLine(color, Offset(w, 0f), Offset(w - lengthPx, 0f), strokePx)
+        drawLine(color, Offset(w, 0f), Offset(w, lengthPx), strokePx)
 
         // Bottom-left
-        drawLine(cornerColor, Offset(left, top + boxHeight), Offset(left + cornerLength, top + boxHeight), strokeWidth)
-        drawLine(cornerColor, Offset(left, top + boxHeight), Offset(left, top + boxHeight - cornerLength), strokeWidth)
+        drawLine(color, Offset(0f, h), Offset(lengthPx, h), strokePx)
+        drawLine(color, Offset(0f, h), Offset(0f, h - lengthPx), strokePx)
 
         // Bottom-right
-        drawLine(cornerColor, Offset(left + boxWidth, top + boxHeight), Offset(left + boxWidth - cornerLength, top + boxHeight), strokeWidth)
-        drawLine(cornerColor, Offset(left + boxWidth, top + boxHeight), Offset(left + boxWidth, top + boxHeight - cornerLength), strokeWidth)
-
-        // Laser scan line
-        val laserY = top + (boxHeight * laserProgress)
-        drawLine(
-            color = Color(0xFF4285F4),
-            start = Offset(left + 8.dp.toPx(), laserY),
-            end = Offset(left + boxWidth - 8.dp.toPx(), laserY),
-            strokeWidth = 3.dp.toPx()
-        )
+        drawLine(color, Offset(w, h), Offset(w - lengthPx, h), strokePx)
+        drawLine(color, Offset(w, h), Offset(w, h - lengthPx), strokePx)
     }
 }

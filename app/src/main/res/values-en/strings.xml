@@ -235,4 +235,9 @@
     <string name="ai_capture_error_title">Recognition Error</string>
     <string name="ai_capture_retry_action">Retry</string>
     <string name="ai_capture_manual_action">Enter manually</string>
+    <string name="card_tracking_title">Card tracking</string>
+    <string name="card_tracking_subtitle">Dynamic viewfinder frame follows the physical card</string>
+    <string name="scanner_hint_align_barcode">Point camera at barcode or QR code</string>
+    <string name="scanner_barcode_detected">Barcode detected</string>
+    <string name="scanner_qr_detected">QR code detected</string>
 </resources>

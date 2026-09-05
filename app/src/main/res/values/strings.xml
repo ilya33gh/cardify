@@ -235,4 +235,9 @@
     <string name="ai_capture_error_title">Ошибка распознавания</string>
     <string name="ai_capture_retry_action">Повторить</string>
     <string name="ai_capture_manual_action">Заполнить вручную</string>
+    <string name="card_tracking_title">Слежение за картой</string>
+    <string name="card_tracking_subtitle">Динамическая рамка следует за физической картой в кадре</string>
+    <string name="scanner_hint_align_barcode">Наведите камеру на штрихкод или QR-код</string>
+    <string name="scanner_barcode_detected">Штрихкод обнаружен</string>
+    <string name="scanner_qr_detected">QR-код обнаружен</string>
 </resources>

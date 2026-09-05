@@ -21,6 +21,8 @@ import com.cardify.app.ui.components.HapticPreference
 import com.cardify.app.data.local.AiProvider
 import com.cardify.app.data.local.AiSettingsHelper
 
+import com.cardify.app.data.local.CardTrackingPreference
+
 data class SecurityTuple(
     val biometric: Boolean,
     val timeout: Int,
@@ -55,6 +57,7 @@ data class SettingsUiState(
     val isPrivacyModeEnabled: Boolean = false,
     val isExporting: Boolean = false,
     val isImporting: Boolean = false,
+    val isCardTrackingEnabled: Boolean = true,
     val isAiEnabled: Boolean = false,
     val aiProvider: AiProvider = AiProvider.GEMINI,
     val aiApiKey: String = "",
@@ -93,9 +96,10 @@ class SettingsViewModel(
     private val themeTupleState = combine(
         ThemeHelper.themeMode,
         ThemeHelper.isDynamicColorEnabled,
-        HapticPreference.isHapticEnabled
-    ) { mode, dynamic, haptic ->
-        Triple(mode, dynamic, haptic)
+        HapticPreference.isHapticEnabled,
+        CardTrackingPreference.isCardTrackingEnabled
+    ) { mode, dynamic, haptic, cardTracking ->
+        listOf(mode, dynamic, haptic, cardTracking)
     }
 
     private val aiTupleState = combine(
@@ -120,8 +124,11 @@ class SettingsViewModel(
         displayAndSecurityState,
         aiTupleState,
         actionState
-    ) { categories, language, (theme, sec), ai, (exporting, importing, msgState) ->
-        val (themeMode, isDynamicColor, isHaptic) = theme
+    ) { categories, language, (themeList, sec), ai, (exporting, importing, msgState) ->
+        val themeMode = themeList[0] as ThemeMode
+        val isDynamicColor = themeList[1] as Boolean
+        val isHaptic = themeList[2] as Boolean
+        val isCardTracking = themeList[3] as Boolean
         SettingsUiState(
             categories = categories,
             currentLanguage = language,
@@ -134,6 +141,7 @@ class SettingsViewModel(
             isPrivacyModeEnabled = sec.privacy,
             isExporting = exporting,
             isImporting = importing,
+            isCardTrackingEnabled = isCardTracking,
             isAiEnabled = ai.isEnabled,
             aiProvider = ai.provider,
             aiApiKey = ai.apiKey,
@@ -164,6 +172,10 @@ class SettingsViewModel(
 
     fun setHapticEnabled(context: Context, enabled: Boolean) {
         HapticPreference.setHapticEnabled(context, enabled)
+    }
+
+    fun setCardTrackingEnabled(context: Context, enabled: Boolean) {
+        CardTrackingPreference.setCardTrackingEnabled(context, enabled)
     }
 
     fun setBiometricEnabled(context: Context, enabled: Boolean) {

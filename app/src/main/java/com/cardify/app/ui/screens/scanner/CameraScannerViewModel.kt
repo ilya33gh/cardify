@@ -43,6 +43,7 @@ class CameraScannerViewModel : ViewModel() {
         hasScanned = true
         triggerHapticFeedback(context)
         viewModelScope.launch {
+            kotlinx.coroutines.delay(350) // Allow smooth Telegram-style reticle lock-on animation
             _navigationEvents.emit(
                 ScannerNavigationEvent.OnBarcodeScanned(
                     value = result.rawValue,

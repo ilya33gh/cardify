@@ -633,8 +633,9 @@ private fun AiCardViewfinder(
         val targetTopPx: Float
         val targetWidthPx: Float
         val targetHeightPx: Float
+        val isCardTrackingEnabled by com.cardify.app.data.local.CardTrackingPreference.isCardTrackingEnabled.collectAsState()
 
-        if (cardBounds != null && cameraResolution != null) {
+        if (isCardTrackingEnabled && cardBounds != null && cameraResolution != null) {
             val screenBounds = cardBounds.toScreenBounds(
                 screenWidth = screenWPx,
                 screenHeight = screenHPx,
