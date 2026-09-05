@@ -19,6 +19,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -596,10 +597,10 @@ private fun AiCardViewfinder(
 
     val infiniteTransition = rememberInfiniteTransition(label = "viewfinder_effects")
     val pulseGlow by infiniteTransition.animateFloat(
-        initialValue = 0.65f,
+        initialValue = 0.70f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = FastOutSlowInEasing),
+            animation = tween(900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulse_glow"
@@ -608,7 +609,7 @@ private fun AiCardViewfinder(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = LinearEasing),
+            animation = tween(2200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "laser_progress"
@@ -640,10 +641,22 @@ private fun AiCardViewfinder(
                 camRotatedWidth = cameraResolution.first,
                 camRotatedHeight = cameraResolution.second
             )
-            targetLeftPx = screenWPx * screenBounds.left
-            targetTopPx = screenHPx * screenBounds.top
-            targetWidthPx = screenWPx * screenBounds.width
-            targetHeightPx = screenHPx * screenBounds.height
+            val rawW = screenWPx * screenBounds.width
+            val rawH = screenHPx * screenBounds.height
+            // Support small distant cards up to full-width cards
+            val safeW = rawW.coerceIn(screenWPx * 0.18f, screenWPx * 1.05f)
+            val safeH = rawH.coerceIn(screenHPx * 0.10f, screenHPx * 0.85f)
+
+            // Allow frame to track off-screen edges while keeping part of it in view
+            val rawLeft = screenWPx * screenBounds.left
+            val rawTop = screenHPx * screenBounds.top
+            val safeLeft = rawLeft.coerceIn(-safeW * 0.70f, screenWPx - safeW * 0.30f)
+            val safeTop = rawTop.coerceIn(-safeH * 0.70f, screenHPx - safeH * 0.30f)
+
+            targetLeftPx = safeLeft
+            targetTopPx = safeTop
+            targetWidthPx = safeW
+            targetHeightPx = safeH
         } else {
             targetLeftPx = defaultLeftPx
             targetTopPx = defaultTopPx
@@ -651,36 +664,36 @@ private fun AiCardViewfinder(
             targetHeightPx = defaultHeightPx
         }
 
-        // Physical spring animation for hugging effect
+        // Fast, high-stiffness spring animation for responsive zero-lag AR tracking
         val animLeft by animateFloatAsState(
             targetValue = targetLeftPx,
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium
             ),
             label = "frame_left"
         )
         val animTop by animateFloatAsState(
             targetValue = targetTopPx,
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium
             ),
             label = "frame_top"
         )
         val animWidth by animateFloatAsState(
             targetValue = targetWidthPx,
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium
             ),
             label = "frame_width"
         )
         val animHeight by animateFloatAsState(
             targetValue = targetHeightPx,
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium
             ),
             label = "frame_height"
         )
@@ -689,50 +702,6 @@ private fun AiCardViewfinder(
         val frameTopDp = with(density) { animTop.toDp() }
         val frameWidthDp = with(density) { animWidth.toDp() }
         val frameHeightDp = with(density) { animHeight.toDp() }
-
-        // Floating Barcode Detected Pill Badge (above the frame)
-        AnimatedVisibility(
-            visible = scannedBarcode != null,
-            enter = fadeIn(tween(250)) + slideInVertically { -20 },
-            exit = fadeOut(tween(200)),
-            modifier = Modifier
-                .offset(
-                    y = (frameTopDp - 44.dp).coerceAtLeast(68.dp)
-                )
-                .fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Surface(
-                    shape = PillShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shadowElevation = 4.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.ai_capture_barcode_detected, scannedBarcode?.rawValue ?: ""),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = OnestFamily
-                            ),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-            }
-        }
 
         // The Dynamic Hugging Card Frame
         Box(
@@ -753,10 +722,10 @@ private fun AiCardViewfinder(
         ) {
             // Corner Bracket Accents
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val cornerLen = 26.dp.toPx()
+                val cornerLen = 26.dp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.35f)
                 val strokeWidth = 3.5.dp.toPx()
                 val cornerColor = if (hasDetectedCard) primaryColor else Color.White
-                val radius = 18.dp.toPx()
+                val radius = 18.dp.toPx().coerceAtMost(cornerLen)
 
                 // Top-Left
                 drawPath(
@@ -837,12 +806,75 @@ private fun AiCardViewfinder(
             }
         }
 
-        // Instructional Hints (floating dynamically right below the hugging frame)
+        // Augmented Reality Attached Barcode Badge
+        // Directly physically attached to the frame with ZERO delay and safety bounds clamping
+        if (scannedBarcode != null) {
+            val topSafeArea = 76.dp
+            val bottomSafeArea = screenH - 140.dp
+            val frameCenterX = frameLeftDp + frameWidthDp / 2f
+            val minCenterX = 135.dp
+            val maxCenterX = screenW - 135.dp
+            val safeBadgeCenterX = if (maxCenterX > minCenterX) frameCenterX.coerceIn(minCenterX, maxCenterX) else screenW / 2f
+
+            val isRoomAbove = (frameTopDp - 42.dp) >= topSafeArea
+            val isRoomBelow = (frameTopDp + frameHeightDp + 42.dp) <= bottomSafeArea
+
+            val badgeTop = when {
+                isRoomAbove -> frameTopDp - 38.dp
+                isRoomBelow -> frameTopDp + frameHeightDp + 10.dp
+                else -> (frameTopDp + 14.dp).coerceIn(topSafeArea, bottomSafeArea)
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(y = badgeTop),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Box(
+                    modifier = Modifier.offset(x = safeBadgeCenterX - screenW / 2f)
+                ) {
+                    Surface(
+                        shape = PillShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shadowElevation = 6.dp,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.ai_capture_barcode_detected, scannedBarcode.rawValue),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = OnestFamily
+                                ),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Instructional Hints (dynamically positioned above or below frame to prevent overlapping)
+        val instructionsTop = if (frameTopDp + frameHeightDp + 64.dp < screenH - 135.dp) {
+            frameTopDp + frameHeightDp + 16.dp
+        } else {
+            (frameTopDp - 66.dp).coerceAtLeast(76.dp)
+        }
+
         Column(
             modifier = Modifier
-                .offset(
-                    y = (frameTopDp + frameHeightDp + 16.dp).coerceAtMost(screenH - 180.dp)
-                )
+                .offset(y = instructionsTop)
                 .fillMaxWidth()
                 .padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally

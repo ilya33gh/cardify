@@ -4,10 +4,9 @@ import android.graphics.Rect
 import androidx.camera.core.ImageProxy
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 
 /**
- * Normalized card bounding box within the rotated camera viewport (0f..1f range).
+ * Normalized card bounding box within the rotated camera viewport (can extend slightly outside 0..1 when card is at border).
  */
 data class CardBounds(
     val left: Float,
@@ -26,6 +25,7 @@ data class CardBounds(
     /**
      * Accurately maps normalized camera coordinates into screen coordinates,
      * accounting for PreviewView's ScaleType.FILL_CENTER aspect-ratio cropping.
+     * Preserves positions when partially off-screen for an authentic Augmented Reality experience.
      */
     fun toScreenBounds(
         screenWidth: Float,
@@ -46,10 +46,10 @@ data class CardBounds(
             val screenLeft = (left * renderedWidth - cropX) / screenWidth
             val screenW = (width * renderedWidth) / screenWidth
             copy(
-                left = screenLeft.coerceIn(0f, 1f),
-                top = top.coerceIn(0f, 1f),
-                width = screenW.coerceIn(0.05f, 1f),
-                height = height.coerceIn(0.05f, 1f)
+                left = screenLeft,
+                top = top,
+                width = screenW,
+                height = height
             )
         } else {
             // Screen is wider than camera preview: top and bottom sides of camera are cropped
@@ -58,10 +58,10 @@ data class CardBounds(
             val screenTop = (top * renderedHeight - cropY) / screenHeight
             val screenH = (height * renderedHeight) / screenHeight
             copy(
-                left = left.coerceIn(0f, 1f),
-                top = screenTop.coerceIn(0f, 1f),
-                width = width.coerceIn(0.05f, 1f),
-                height = screenH.coerceIn(0.05f, 1f)
+                left = left,
+                top = screenTop,
+                width = width,
+                height = screenH
             )
         }
     }
@@ -79,9 +79,8 @@ class LuminanceSample(
 )
 
 /**
- * High-performance real-time card edge and contour detector.
- * Analyzes subsampled camera luminance frames to locate standard ID-1 loyalty cards (aspect ratio ~1.586).
- * Anchors and refines bounds when a barcode is present.
+ * High-performance real-time card edge and contour detector for Augmented Reality overlay.
+ * Tracks cards anywhere in frame: close-up, distant/far away, or partially at the screen edges.
  */
 class CardDetector {
 
@@ -160,33 +159,36 @@ class CardDetector {
         rotW: Int,
         rotH: Int
     ): CardBounds? {
-        // 1. If barcode is detected, calculate an anchor card box
+        val aspectAdjustment = if (rotH > 0) rotW.toFloat() / rotH.toFloat() else 0.5625f
+
+        // 1. If barcode is detected, construct an accurate AR card box around it
         var barcodeAnchor: CardBounds? = null
         if (barcodeRect != null && rotW > 0 && rotH > 0) {
-            val bcNormLeft = (barcodeRect.left.toFloat() / rotW).coerceIn(0f, 1f)
-            val bcNormTop = (barcodeRect.top.toFloat() / rotH).coerceIn(0f, 1f)
-            val bcNormRight = (barcodeRect.right.toFloat() / rotW).coerceIn(0f, 1f)
-            val bcNormBottom = (barcodeRect.bottom.toFloat() / rotH).coerceIn(0f, 1f)
+            val bcNormLeft = barcodeRect.left.toFloat() / rotW
+            val bcNormTop = barcodeRect.top.toFloat() / rotH
+            val bcNormRight = barcodeRect.right.toFloat() / rotW
+            val bcNormBottom = barcodeRect.bottom.toFloat() / rotH
 
             val bcWidth = bcNormRight - bcNormLeft
             val bcHeight = bcNormBottom - bcNormTop
             val bcCenterX = (bcNormLeft + bcNormRight) / 2f
             val bcCenterY = (bcNormTop + bcNormBottom) / 2f
 
-            if (bcWidth > 0.05f && bcHeight > 0.02f) {
-                // Loyalty card barcode typically spans 40%-75% of card width
-                val estimatedCardWidth = (bcWidth * 1.55f).coerceIn(0.60f, 0.92f)
-                val estimatedCardHeight = (estimatedCardWidth / CARD_ASPECT_RATIO) * (rotW.toFloat() / rotH.toFloat())
-                val cardLeft = (bcCenterX - estimatedCardWidth / 2f).coerceIn(0.04f, 1f - estimatedCardWidth)
-                // Barcode is usually centered horizontally, and slightly below middle vertically
-                val cardTop = (bcCenterY - estimatedCardHeight * 0.52f).coerceIn(0.10f, 1f - estimatedCardHeight)
+            if (bcWidth > 0.02f && bcHeight > 0.01f) {
+                // Allows distant cards (small barcode) up to close-up cards
+                val estimatedCardWidth = (bcWidth * 1.68f).coerceIn(0.18f, 0.98f)
+                val estimatedCardHeight = (estimatedCardWidth / CARD_ASPECT_RATIO) * aspectAdjustment
+                
+                // Barcode is usually centered horizontally and slightly below the vertical center (~54%)
+                val cardLeft = bcCenterX - estimatedCardWidth / 2f
+                val cardTop = bcCenterY - estimatedCardHeight * 0.54f
 
                 barcodeAnchor = CardBounds(
                     left = cardLeft,
                     top = cardTop,
                     width = estimatedCardWidth,
                     height = estimatedCardHeight,
-                    confidence = 0.92f,
+                    confidence = 0.98f,
                     hasBarcode = true,
                     barcodeRect = barcodeRect
                 )
@@ -217,59 +219,55 @@ class CardDetector {
         }
 
         val avgGrad = (totalGrad / (gw * gh)).toInt()
-        val threshold = max(14, avgGrad * 12 / 10)
+        val threshold = max(12, avgGrad * 11 / 10)
 
-        // 3. 1D Edge Projections
+        // 3. 1D Edge Projections across the entire frame
         val vLineProj = IntArray(gw)
-        val yMin = (gh * 0.18f).toInt()
-        val yMax = (gh * 0.82f).toInt()
         for (x in 0 until gw) {
             var sum = 0
-            for (y in yMin..yMax) {
+            for (y in 2 until gh - 2) {
                 if (gradH[y][x] >= threshold) sum += gradH[y][x]
             }
             vLineProj[x] = sum
         }
 
         val hLineProj = IntArray(gh)
-        val xMin = (gw * 0.08f).toInt()
-        val xMax = (gw * 0.92f).toInt()
         for (y in 0 until gh) {
             var sum = 0
-            for (x in xMin..xMax) {
+            for (x in 2 until gw - 2) {
                 if (gradV[y][x] >= threshold) sum += gradV[y][x]
             }
             hLineProj[y] = sum
         }
 
-        // 4. Find candidate edge peaks
-        val leftCandidates = findPeaks(vLineProj, (gw * 0.04f).toInt(), (gw * 0.35f).toInt(), 3)
-        val rightCandidates = findPeaks(vLineProj, (gw * 0.65f).toInt(), (gw * 0.96f).toInt(), 3)
-        val topCandidates = findPeaks(hLineProj, (gh * 0.14f).toInt(), (gh * 0.45f).toInt(), 3)
-        val bottomCandidates = findPeaks(hLineProj, (gh * 0.55f).toInt(), (gh * 0.86f).toInt(), 3)
+        // 4. Find edge peaks across the ENTIRE frame (supports cards anywhere: edges, corners, far away)
+        val vPeaks = findPeaksAcrossAll(vLineProj, minDistance = (gw * 0.12f).toInt(), threshold = threshold * 4, maxCount = 8)
+        val hPeaks = findPeaksAcrossAll(hLineProj, minDistance = (gh * 0.08f).toInt(), threshold = threshold * 4, maxCount = 8)
 
-        // 5. Score candidate boxes
+        // 5. Score candidate boxes anywhere in the image
         var bestBox: CardBounds? = null
         var bestScore = 0f
 
-        val aspectAdjustment = rotW.toFloat() / rotH.toFloat()
-
-        for (x1 in leftCandidates) {
-            for (x2 in rightCandidates) {
+        for (i in vPeaks.indices) {
+            for (j in (i + 1) until vPeaks.size) {
+                val x1 = vPeaks[i]
+                val x2 = vPeaks[j]
                 val normW = (x2 - x1).toFloat() / gw
-                if (normW < 0.45f || normW > 0.94f) continue
+                // Support distant cards (18% width) up to full-screen cards (98% width)
+                if (normW < 0.18f || normW > 0.98f) continue
 
-                for (y1 in topCandidates) {
-                    for (y2 in bottomCandidates) {
+                val expectedNormH = (normW / CARD_ASPECT_RATIO) * aspectAdjustment
+
+                for (k in hPeaks.indices) {
+                    for (m in (k + 1) until hPeaks.size) {
+                        val y1 = hPeaks[k]
+                        val y2 = hPeaks[m]
                         val normH = (y2 - y1).toFloat() / gh
-                        if (normH < 0.20f || normH > 0.65f) continue
 
-                        // Physical aspect ratio of box
-                        val boxAspect = (normW / normH) * aspectAdjustment
-                        val aspectDiff = abs(boxAspect - CARD_ASPECT_RATIO)
-                        if (aspectDiff > 0.40f) continue
+                        // Must match ID-1 aspect ratio with +-35% tolerance for tilt/perspective
+                        val heightDiff = abs(normH - expectedNormH) / expectedNormH
+                        if (heightDiff > 0.35f) continue
 
-                        // Border strength score
                         val topEdge = averageAlongH(gradV, y1, x1, x2)
                         val bottomEdge = averageAlongH(gradV, y2, x1, x2)
                         val leftEdge = averageAlongV(gradH, x1, y1, y2)
@@ -277,9 +275,9 @@ class CardDetector {
                         val borderAvg = (topEdge + bottomEdge + leftEdge + rightEdge) / 4f
 
                         var score = borderAvg / max(1f, avgGrad.toFloat())
-                        score *= (1f - aspectDiff / 0.5f)
+                        score *= (1f - heightDiff)
 
-                        // If barcode is inside, give a strong bonus
+                        // If candidate contains the detected barcode, huge bonus
                         if (barcodeAnchor != null) {
                             val normLeft = x1.toFloat() / gw
                             val normTop = y1.toFloat() / gh
@@ -292,7 +290,7 @@ class CardDetector {
                                     normBottom >= barcodeAnchor.centerY
 
                             if (containsBarcode) {
-                                score += 2.0f
+                                score += 3.0f
                             }
                         }
 
@@ -303,7 +301,7 @@ class CardDetector {
                                 top = y1.toFloat() / gh,
                                 width = normW,
                                 height = normH,
-                                confidence = (score / 3.5f).coerceIn(0.4f, 1f),
+                                confidence = (score / 3.0f).coerceIn(0.4f, 1f),
                                 hasBarcode = barcodeAnchor != null,
                                 barcodeRect = barcodeRect
                             )
@@ -314,24 +312,37 @@ class CardDetector {
         }
 
         // Return edge-detected card if confident, otherwise barcode anchor if available
-        return if (bestBox != null && bestScore >= 1.2f) {
+        return if (bestBox != null && bestScore >= 1.1f) {
             bestBox
         } else {
             barcodeAnchor
         }
     }
 
-    private fun findPeaks(proj: IntArray, start: Int, end: Int, maxCount: Int): List<Int> {
-        val s = start.coerceIn(0, proj.size - 1)
-        val e = end.coerceIn(0, proj.size - 1)
-        if (s >= e) return emptyList()
-
-        val indexed = mutableListOf<Pair<Int, Int>>()
-        for (i in s..e) {
-            indexed.add(Pair(i, proj[i]))
+    private fun findPeaksAcrossAll(
+        proj: IntArray,
+        minDistance: Int,
+        threshold: Int,
+        maxCount: Int
+    ): List<Int> {
+        val peaks = mutableListOf<Pair<Int, Int>>()
+        for (i in 1 until proj.size - 1) {
+            val v = proj[i]
+            if (v >= threshold && v >= proj[i - 1] && v >= proj[i + 1]) {
+                peaks.add(Pair(i, v))
+            }
         }
-        indexed.sortByDescending { it.second }
-        return indexed.take(maxCount).map { it.first }
+        peaks.sortByDescending { it.second }
+
+        val selected = mutableListOf<Int>()
+        for (p in peaks) {
+            if (selected.none { abs(it - p.first) < minDistance }) {
+                selected.add(p.first)
+                if (selected.size >= maxCount) break
+            }
+        }
+        selected.sort()
+        return selected
     }
 
     private fun averageAlongH(grad: Array<IntArray>, y: Int, x1: Int, x2: Int): Float {
@@ -361,12 +372,12 @@ class CardDetector {
 }
 
 /**
- * Exponential moving average (EMA) filter to smoothly glide the viewfinder frame
- * without jitter or abrupt jumping.
+ * Adaptive smoothing filter for Augmented Reality:
+ * Reacts instantly (factor 0.88) during motion to eliminate lag,
+ * and stabilizes smoothly (factor 0.45) when stationary to eliminate jitter.
  */
 class CardEdgeSmoother(
-    private val smoothingFactor: Float = 0.35f,
-    private val decayFrames: Int = 10
+    private val decayFrames: Int = 12
 ) {
     private var smoothed: CardBounds? = null
     private var framesWithoutDetection = 0
@@ -375,14 +386,26 @@ class CardEdgeSmoother(
         if (detected != null) {
             framesWithoutDetection = 0
             val prev = smoothed
-            smoothed = if (prev == null) {
-                detected
+            if (prev == null) {
+                smoothed = detected
             } else {
-                CardBounds(
-                    left = prev.left + (detected.left - prev.left) * smoothingFactor,
-                    top = prev.top + (detected.top - prev.top) * smoothingFactor,
-                    width = prev.width + (detected.width - prev.width) * smoothingFactor,
-                    height = prev.height + (detected.height - prev.height) * smoothingFactor,
+                val dx = abs(detected.centerX - prev.centerX)
+                val dy = abs(detected.centerY - prev.centerY)
+                val dw = abs(detected.width - prev.width)
+                val delta = maxOf(dx, dy, dw)
+
+                // Adaptive factor: fast movement snaps instantly for AR feel
+                val factor = when {
+                    delta > 0.06f -> 0.88f // Instant reaction during motion
+                    delta > 0.02f -> 0.70f // Smooth follow
+                    else -> 0.45f          // Stable hold
+                }
+
+                smoothed = CardBounds(
+                    left = prev.left + (detected.left - prev.left) * factor,
+                    top = prev.top + (detected.top - prev.top) * factor,
+                    width = prev.width + (detected.width - prev.width) * factor,
+                    height = prev.height + (detected.height - prev.height) * factor,
                     confidence = detected.confidence,
                     hasBarcode = detected.hasBarcode,
                     barcodeRect = detected.barcodeRect
