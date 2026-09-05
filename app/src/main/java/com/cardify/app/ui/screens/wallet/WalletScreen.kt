@@ -407,8 +407,8 @@ fun WalletScreen(
                                                 CubicBezierEasing(0.35f, 0.0f, 0.15f, 1.0f)
                                             }
                                             coroutineScope.launch {
-                                                pagerState.animateScrollToPage(
-                                                    page = targetPage,
+                                                pagerState.animateScrollToPageContinuous(
+                                                    targetPage = targetPage,
                                                     animationSpec = tween(
                                                         durationMillis = duration,
                                                         easing = easing
@@ -514,16 +514,16 @@ fun WalletScreen(
 
                                                     val distanceMult = when (activeScrollDistance) {
                                                         1 -> 1.0f
-                                                        2 -> 1.35f
-                                                        3 -> 1.65f
-                                                        else -> 1.95f
+                                                        2 -> 1.15f
+                                                        3 -> 1.25f
+                                                        else -> 1.35f
                                                     }
 
-                                                    // 1. Directional Horizontal Motion Blur (API 31+)
+                                                    // 1. Delicate Directional Horizontal Motion Blur (API 31+)
                                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                                        val maxBlurPx = with(density) { 18.dp.toPx() }
+                                                        val maxBlurPx = with(density) { 8.dp.toPx() }
                                                         val blurRadius = motionFactor * maxBlurPx * distanceMult
-                                                        if (blurRadius > 1.5f) {
+                                                        if (blurRadius > 1.2f) {
                                                             renderEffect = RenderEffect.createBlurEffect(
                                                                 blurRadius,
                                                                 0.01f,
@@ -534,17 +534,17 @@ fun WalletScreen(
                                                         }
                                                     }
 
-                                                    // 2. Anamorphic horizontal speed stretch & subtle height compression
-                                                    val stretchX = 1f + (motionFactor * 0.035f * distanceMult)
-                                                    val stretchY = 1f - (motionFactor * 0.012f * distanceMult)
+                                                    // 2. Subtle anamorphic horizontal speed stretch
+                                                    val stretchX = 1f + (motionFactor * 0.016f * distanceMult)
+                                                    val stretchY = 1f - (motionFactor * 0.006f * distanceMult)
 
                                                     // 3. Subtle depth perspective scaling
-                                                    val depthScale = 1f - (absOffset.coerceAtMost(1f) * 0.035f)
+                                                    val depthScale = 1f - (absOffset.coerceAtMost(1f) * 0.02f)
                                                     scaleX = stretchX * depthScale
                                                     scaleY = stretchY * depthScale
 
-                                                    // 4. Anti-slideshow alpha softening during rapid transit
-                                                    val alphaReduction = motionFactor * (if (activeScrollDistance > 1) 0.28f else 0.15f)
+                                                    // 4. Soft anti-slideshow alpha softening
+                                                    val alphaReduction = motionFactor * (if (activeScrollDistance > 1) 0.12f else 0.06f)
                                                     alpha = (1f - alphaReduction).coerceIn(0f, 1f)
                                                 }
                                         ) {
@@ -1518,3 +1518,42 @@ private fun SortAndLayoutBottomSheet(
         }
     }
 }
+
+/**
+ * Custom continuous page animation that avoids the Compose PagerState pre-jump snap
+ * which normally skips intermediate pages when distance >= MaxPagesForAnimateScroll (3).
+ * This ensures all intermediate pages glide continuously across the screen with natural motion blur.
+ */
+private suspend fun androidx.compose.foundation.pager.PagerState.animateScrollToPageContinuous(
+    targetPage: Int,
+    animationSpec: androidx.compose.animation.core.AnimationSpec<Float>
+) {
+    if (targetPage == currentPage && currentPageOffsetFraction == 0f) return
+    val layout = layoutInfo
+    val pageSizeWithSpacing = (layout.pageSize + layout.pageSpacing).toFloat()
+    if (pageSizeWithSpacing <= 0f) {
+        animateScrollToPage(page = targetPage, animationSpec = animationSpec)
+        return
+    }
+
+    val currentExactPos = currentPage.toFloat() + currentPageOffsetFraction
+    val totalDisplacement = (targetPage.toFloat() - currentExactPos) * pageSizeWithSpacing
+
+    var previousValue = 0f
+    scroll {
+        androidx.compose.animation.core.animate(
+            initialValue = 0f,
+            targetValue = totalDisplacement,
+            animationSpec = animationSpec
+        ) { currentValue, _ ->
+            val delta = currentValue - previousValue
+            val consumed = scrollBy(delta)
+            previousValue += consumed
+        }
+    }
+    // Cleanly lock into the destination page
+    if (currentPage != targetPage || currentPageOffsetFraction != 0f) {
+        scrollToPage(targetPage)
+    }
+}
+
