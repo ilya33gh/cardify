@@ -1251,13 +1251,13 @@ fun CategoryFilterRow(
         val viewportCenter = layoutInfo.viewportStartOffset + viewportWidth / 2f
         val visibleItem = layoutInfo.visibleItemsInfo.find { it.index == selectedCategoryIndex }
 
+        val avgSize = if (itemSizes.isNotEmpty()) itemSizes.values.average().toFloat() else defaultItemWidthPx
+        fun getWidth(idx: Int): Float = (itemSizes[idx]?.toFloat() ?: avgSize)
+
         val delta: Float = if (visibleItem != null) {
             val itemCenter = visibleItem.offset + visibleItem.size / 2f
             itemCenter - viewportCenter
         } else {
-            val avgSize = if (itemSizes.isNotEmpty()) itemSizes.values.average().toFloat() else defaultItemWidthPx
-            fun getWidth(idx: Int): Float = (itemSizes[idx]?.toFloat() ?: avgSize)
-
             // Content coordinate of target item center
             var targetCenter = contentPaddingStartPx
             for (i in 0 until selectedCategoryIndex) {
@@ -1277,30 +1277,67 @@ fun CategoryFilterRow(
             targetCenter - currentCenter
         }
 
-        if (kotlin.math.abs(delta) > 1f) {
+        // Calculate available scroll bounds to prevent hard boundary collision / animation abort
+        val firstIndex = listState.firstVisibleItemIndex
+        val firstOffset = listState.firstVisibleItemScrollOffset
+        val maxScrollLeft = if (firstIndex == 0) {
+            firstOffset.toFloat()
+        } else {
+            var scrollDist = 0f
+            for (i in 0 until firstIndex) {
+                scrollDist += getWidth(i) + spacingPx
+            }
+            scrollDist + firstOffset
+        }
+
+        val totalItems = categories.size + 1
+        val lastVisibleItem = layoutInfo.visibleItemsInfo.find { it.index == totalItems - 1 }
+        val contentPaddingEndPx = contentPaddingStartPx
+        val maxScrollRight = if (lastVisibleItem != null) {
+            maxOf(0f, (lastVisibleItem.offset + lastVisibleItem.size + contentPaddingEndPx) - layoutInfo.viewportEndOffset)
+        } else {
+            var totalItemsWidth = 0f
+            for (i in 0 until totalItems) {
+                totalItemsWidth += getWidth(i)
+            }
+            val totalContentWidth = contentPaddingStartPx + totalItemsWidth + (totalItems - 1).coerceAtLeast(0) * spacingPx + contentPaddingEndPx
+            var currentContentStart = 0f
+            for (i in 0 until firstIndex) {
+                currentContentStart += getWidth(i) + spacingPx
+            }
+            currentContentStart += firstOffset
+            maxOf(0f, (totalContentWidth - viewportWidth) - currentContentStart)
+        }
+
+        val clampedDelta = delta.coerceIn(-maxScrollLeft, maxScrollRight)
+        val wasClamped = kotlin.math.abs(clampedDelta - delta) > 0.5f
+
+        if (kotlin.math.abs(clampedDelta) > 1f) {
             listState.animateScrollBy(
-                value = delta,
+                value = clampedDelta,
                 animationSpec = tween(
                     durationMillis = 320,
                     easing = ExpressiveChipMovementEasing
                 )
             )
 
-            // Fine sub-pixel adjustment once the item is settled into the visible viewport
-            val finalItem = listState.layoutInfo.visibleItemsInfo.find { it.index == selectedCategoryIndex }
-            if (finalItem != null) {
-                val finalViewportWidth = (listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).toFloat()
-                val finalViewportCenter = listState.layoutInfo.viewportStartOffset + finalViewportWidth / 2f
-                val finalItemCenter = finalItem.offset + finalItem.size / 2f
-                val finalDelta = finalItemCenter - finalViewportCenter
-                if (kotlin.math.abs(finalDelta) > 2f) {
-                    listState.animateScrollBy(
-                        value = finalDelta,
-                        animationSpec = tween(
-                            durationMillis = 120,
-                            easing = ExpressiveChipMovementEasing
+            // Fine sub-pixel adjustment only if not boundary-constrained
+            if (!wasClamped) {
+                val finalItem = listState.layoutInfo.visibleItemsInfo.find { it.index == selectedCategoryIndex }
+                if (finalItem != null) {
+                    val finalViewportWidth = (listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).toFloat()
+                    val finalViewportCenter = listState.layoutInfo.viewportStartOffset + finalViewportWidth / 2f
+                    val finalItemCenter = finalItem.offset + finalItem.size / 2f
+                    val finalDelta = finalItemCenter - finalViewportCenter
+                    if (kotlin.math.abs(finalDelta) > 2f) {
+                        listState.animateScrollBy(
+                            value = finalDelta,
+                            animationSpec = tween(
+                                durationMillis = 120,
+                                easing = ExpressiveChipMovementEasing
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
@@ -1379,13 +1416,13 @@ fun CategorySelectorRow(
         val viewportCenter = layoutInfo.viewportStartOffset + viewportWidth / 2f
         val visibleItem = layoutInfo.visibleItemsInfo.find { it.index == selectedIndex }
 
+        val avgSize = if (itemSizes.isNotEmpty()) itemSizes.values.average().toFloat() else defaultItemWidthPx
+        fun getWidth(idx: Int): Float = (itemSizes[idx]?.toFloat() ?: avgSize)
+
         val delta: Float = if (visibleItem != null) {
             val itemCenter = visibleItem.offset + visibleItem.size / 2f
             itemCenter - viewportCenter
         } else {
-            val avgSize = if (itemSizes.isNotEmpty()) itemSizes.values.average().toFloat() else defaultItemWidthPx
-            fun getWidth(idx: Int): Float = (itemSizes[idx]?.toFloat() ?: avgSize)
-
             // Content coordinate of target item center
             var targetCenter = 0f
             for (i in 0 until selectedIndex) {
@@ -1405,30 +1442,66 @@ fun CategorySelectorRow(
             targetCenter - currentCenter
         }
 
-        if (kotlin.math.abs(delta) > 1f) {
+        // Calculate available scroll bounds to prevent hard boundary collision / animation abort
+        val firstIndex = listState.firstVisibleItemIndex
+        val firstOffset = listState.firstVisibleItemScrollOffset
+        val maxScrollLeft = if (firstIndex == 0) {
+            firstOffset.toFloat()
+        } else {
+            var scrollDist = 0f
+            for (i in 0 until firstIndex) {
+                scrollDist += getWidth(i) + spacingPx
+            }
+            scrollDist + firstOffset
+        }
+
+        val totalItems = categories.size
+        val lastVisibleItem = layoutInfo.visibleItemsInfo.find { it.index == totalItems - 1 }
+        val maxScrollRight = if (lastVisibleItem != null) {
+            maxOf(0f, (lastVisibleItem.offset + lastVisibleItem.size).toFloat() - layoutInfo.viewportEndOffset)
+        } else {
+            var totalItemsWidth = 0f
+            for (i in 0 until totalItems) {
+                totalItemsWidth += getWidth(i)
+            }
+            val totalContentWidth = totalItemsWidth + (totalItems - 1).coerceAtLeast(0) * spacingPx
+            var currentContentStart = 0f
+            for (i in 0 until firstIndex) {
+                currentContentStart += getWidth(i) + spacingPx
+            }
+            currentContentStart += firstOffset
+            maxOf(0f, (totalContentWidth - viewportWidth) - currentContentStart)
+        }
+
+        val clampedDelta = delta.coerceIn(-maxScrollLeft, maxScrollRight)
+        val wasClamped = kotlin.math.abs(clampedDelta - delta) > 0.5f
+
+        if (kotlin.math.abs(clampedDelta) > 1f) {
             listState.animateScrollBy(
-                value = delta,
+                value = clampedDelta,
                 animationSpec = tween(
                     durationMillis = 320,
                     easing = ExpressiveChipMovementEasing
                 )
             )
 
-            // Fine sub-pixel adjustment once the item is settled into the visible viewport
-            val finalItem = listState.layoutInfo.visibleItemsInfo.find { it.index == selectedIndex }
-            if (finalItem != null) {
-                val finalViewportWidth = (listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).toFloat()
-                val finalViewportCenter = listState.layoutInfo.viewportStartOffset + finalViewportWidth / 2f
-                val finalItemCenter = finalItem.offset + finalItem.size / 2f
-                val finalDelta = finalItemCenter - finalViewportCenter
-                if (kotlin.math.abs(finalDelta) > 2f) {
-                    listState.animateScrollBy(
-                        value = finalDelta,
-                        animationSpec = tween(
-                            durationMillis = 120,
-                            easing = ExpressiveChipMovementEasing
+            // Fine sub-pixel adjustment only if not boundary-constrained
+            if (!wasClamped) {
+                val finalItem = listState.layoutInfo.visibleItemsInfo.find { it.index == selectedIndex }
+                if (finalItem != null) {
+                    val finalViewportWidth = (listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).toFloat()
+                    val finalViewportCenter = listState.layoutInfo.viewportStartOffset + finalViewportWidth / 2f
+                    val finalItemCenter = finalItem.offset + finalItem.size / 2f
+                    val finalDelta = finalItemCenter - finalViewportCenter
+                    if (kotlin.math.abs(finalDelta) > 2f) {
+                        listState.animateScrollBy(
+                            value = finalDelta,
+                            animationSpec = tween(
+                                durationMillis = 120,
+                                easing = ExpressiveChipMovementEasing
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
