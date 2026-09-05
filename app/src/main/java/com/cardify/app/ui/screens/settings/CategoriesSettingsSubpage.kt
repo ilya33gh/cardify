@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -189,28 +190,44 @@ internal fun CategoriesSettingsSubpage(
                     // Auto-scroll loop while dragging category near screen boundaries
                     LaunchedEffect(draggingCategoryId, autoScrollSpeed) {
                         if (draggingCategoryId != null && autoScrollSpeed != 0f) {
+                            val maxOvershootPx = with(density) { 20.dp.toPx() }
                             while (isActive) {
-                                lazyListState.scrollBy(autoScrollSpeed)
-                                dragOffsetY += autoScrollSpeed
-
-                                val cur = localCategories.indexOfFirst { it.id == draggingCategoryId }
+                                var cur = localCategories.indexOfFirst { it.id == draggingCategoryId }
                                 if (cur != -1) {
+                                    // Stop scrolling if already at edge boundary in that direction
+                                    if ((autoScrollSpeed < 0f && cur == 0) || (autoScrollSpeed > 0f && cur >= localCategories.size - 1)) {
+                                        break
+                                    }
+
+                                    val consumed = lazyListState.scrollBy(autoScrollSpeed)
+                                    if (consumed == 0f) {
+                                        break
+                                    }
+                                    dragOffsetY += consumed
+
                                     val swapThreshold = effectiveSlotHeight * 0.65f
-                                    if (dragOffsetY > swapThreshold && cur < localCategories.size - 1) {
+                                    while (cur < localCategories.size - 1 && dragOffsetY > swapThreshold) {
                                         val mutable = localCategories.toMutableList()
                                         val item = mutable.removeAt(cur)
                                         mutable.add(cur + 1, item)
                                         localCategories = mutable
                                         dragOffsetY -= effectiveSlotHeight
+                                        cur++
                                         hapticHelper.performTick()
-                                    } else if (dragOffsetY < -swapThreshold && cur > 0) {
+                                    }
+                                    while (cur > 0 && dragOffsetY < -swapThreshold) {
                                         val mutable = localCategories.toMutableList()
                                         val item = mutable.removeAt(cur)
                                         mutable.add(cur - 1, item)
                                         localCategories = mutable
                                         dragOffsetY += effectiveSlotHeight
+                                        cur--
                                         hapticHelper.performTick()
                                     }
+
+                                    val minAllowed = -cur * effectiveSlotHeight - maxOvershootPx
+                                    val maxAllowed = ((localCategories.size - 1) - cur) * effectiveSlotHeight + maxOvershootPx
+                                    dragOffsetY = dragOffsetY.coerceIn(minAllowed, maxAllowed)
                                 }
                                 delay(16)
                             }
@@ -245,38 +262,57 @@ internal fun CategoriesSettingsSubpage(
                                         hapticHelper.performHeavyClick()
                                     },
                                     onDrag = { deltaY, pointerWindowY ->
-                                        dragOffsetY += deltaY
-                                        val cur = localCategories.indexOfFirst { it.id == draggingCategoryId }
+                                        var cur = localCategories.indexOfFirst { it.id == draggingCategoryId }
                                         if (cur != -1) {
+                                            val maxOvershootPx = with(density) { 20.dp.toPx() }
+
+                                            // Apply resistance if dragging past the top/bottom boundary
+                                            val isAtTopLimit = (cur == 0 && dragOffsetY <= 0f)
+                                            val isAtBottomLimit = (cur == localCategories.size - 1 && dragOffsetY >= 0f)
+                                            val effectiveDeltaY = when {
+                                                isAtTopLimit && deltaY < 0f -> deltaY * 0.15f
+                                                isAtBottomLimit && deltaY > 0f -> deltaY * 0.15f
+                                                else -> deltaY
+                                            }
+
+                                            dragOffsetY += effectiveDeltaY
+
                                             val swapThreshold = effectiveSlotHeight * 0.65f
-                                            if (dragOffsetY > swapThreshold && cur < localCategories.size - 1) {
+                                            while (cur < localCategories.size - 1 && dragOffsetY > swapThreshold) {
                                                 val mutable = localCategories.toMutableList()
                                                 val item = mutable.removeAt(cur)
                                                 mutable.add(cur + 1, item)
                                                 localCategories = mutable
                                                 dragOffsetY -= effectiveSlotHeight
+                                                cur++
                                                 hapticHelper.performTick()
-                                            } else if (dragOffsetY < -swapThreshold && cur > 0) {
+                                            }
+                                            while (cur > 0 && dragOffsetY < -swapThreshold) {
                                                 val mutable = localCategories.toMutableList()
                                                 val item = mutable.removeAt(cur)
                                                 mutable.add(cur - 1, item)
                                                 localCategories = mutable
                                                 dragOffsetY += effectiveSlotHeight
+                                                cur--
                                                 hapticHelper.performTick()
                                             }
-                                        }
 
-                                        autoScrollSpeed = when {
-                                            pointerWindowY > 0f && pointerWindowY < topScrollThreshold -> {
-                                                val ratio = ((topScrollThreshold - pointerWindowY) / topScrollThreshold.coerceAtLeast(1f)).coerceIn(0.1f, 1f)
-                                                -with(density) { (12.dp * ratio).toPx() }
+                                            val minAllowed = -cur * effectiveSlotHeight - maxOvershootPx
+                                            val maxAllowed = ((localCategories.size - 1) - cur) * effectiveSlotHeight + maxOvershootPx
+                                            dragOffsetY = dragOffsetY.coerceIn(minAllowed, maxAllowed)
+
+                                            autoScrollSpeed = when {
+                                                cur > 0 && pointerWindowY > 0f && pointerWindowY < topScrollThreshold -> {
+                                                    val ratio = ((topScrollThreshold - pointerWindowY) / topScrollThreshold.coerceAtLeast(1f)).coerceIn(0.1f, 1f)
+                                                    -with(density) { (12.dp * ratio).toPx() }
+                                                }
+                                                cur < localCategories.size - 1 && pointerWindowY > bottomScrollThreshold -> {
+                                                    val span = (screenHeightPx - bottomScrollThreshold).coerceAtLeast(1f)
+                                                    val ratio = ((pointerWindowY - bottomScrollThreshold) / span).coerceIn(0.1f, 1f)
+                                                    with(density) { (12.dp * ratio).toPx() }
+                                                }
+                                                else -> 0f
                                             }
-                                            pointerWindowY > bottomScrollThreshold -> {
-                                                val span = (screenHeightPx - bottomScrollThreshold).coerceAtLeast(1f)
-                                                val ratio = ((pointerWindowY - bottomScrollThreshold) / span).coerceIn(0.1f, 1f)
-                                                with(density) { (12.dp * ratio).toPx() }
-                                            }
-                                            else -> 0f
                                         }
                                     },
                                     onEndDrag = {
@@ -673,6 +709,7 @@ private fun M3SwipeableCategoryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .zIndex(if (isDragging) 10f else 0f)
             .graphicsLayer {
                 translationY = dragOffsetY
                 scaleX = if (isDragging) 1.03f else 1.0f
@@ -730,7 +767,7 @@ private fun M3SwipeableCategoryRow(
             shape = itemShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             border = null,
-            shadowElevation = if (isDragging) 8.dp else 0.dp,
+            shadowElevation = if (isDragging) 14.dp else 0.dp,
             modifier = Modifier
                 .weight(1f)
                 .onGloballyPositioned { coords ->
