@@ -1,4 +1,4 @@
-﻿package com.cardify.app.barcode
+package com.cardify.app.barcode
 
 import android.graphics.Rect
 import androidx.annotation.OptIn
@@ -27,7 +27,7 @@ class MlKitCardDetector : CardBoundsDetector {
         .build()
 
     private val detector = ObjectDetection.getClient(options)
-    private val smoother = CardEdgeSmoother(decayFrames = 8)
+    private val smoother = CardEdgeSmoother(confirmationFrames = 2, decayFrames = 6)
 
     @OptIn(ExperimentalGetImage::class)
     override fun processFrame(
@@ -38,6 +38,17 @@ class MlKitCardDetector : CardBoundsDetector {
     ) {
         val mediaImage = imageProxy.image
         if (mediaImage == null) {
+            if (autoClose) {
+                try { imageProxy.close() } catch (_: Throwable) {}
+            }
+            val smoothed = smoother.update(null)
+            onResult(smoothed)
+            return
+        }
+
+        // 1. Fast dynamic-range check: if the frame is completely flat / monochrome (plain wall, desk, dark room),
+        // no card can exist without barcode. Instantly return null and skip neural network.
+        if (barcodeResult == null && !hasSufficientContrast(imageProxy)) {
             if (autoClose) {
                 try { imageProxy.close() } catch (_: Throwable) {}
             }
@@ -67,6 +78,31 @@ class MlKitCardDetector : CardBoundsDetector {
                     try { imageProxy.close() } catch (_: Throwable) {}
                 }
             }
+    }
+
+    private fun hasSufficientContrast(imageProxy: ImageProxy): Boolean {
+        return try {
+            val planes = imageProxy.planes
+            if (planes.isEmpty()) return true
+            val buffer = planes[0].buffer
+            val cap = buffer.capacity()
+            if (cap < 64) return true
+
+            var minVal = 255
+            var maxVal = 0
+            val step = cap / 32
+            for (i in 0 until 32) {
+                val idx = i * step
+                if (idx in 0 until cap) {
+                    val v = buffer.get(idx).toInt() and 0xFF
+                    if (v < minVal) minVal = v
+                    if (v > maxVal) maxVal = v
+                }
+            }
+            (maxVal - minVal) >= 28
+        } catch (_: Throwable) {
+            true
+        }
     }
 
     override fun reset() {
@@ -127,17 +163,17 @@ class MlKitCardDetector : CardBoundsDetector {
             val oRight = oLeft + oWidth
             val oBottom = oTop + oHeight
 
-            // Reasonable physical card size on screen
-            if (oWidth < 0.18f || oWidth > 0.98f || oHeight < 0.10f || oHeight > 0.98f) {
+            // Reasonable physical card size on screen (cards held for scanning are between 28% and 92% width)
+            if (oWidth < 0.28f || oWidth > 0.92f || oHeight < 0.16f || oHeight > 0.88f) {
                 continue
             }
 
             // Physical aspect ratio in upright coordinates
             val physicalAspect = box.width().toFloat() / max(1f, box.height().toFloat())
 
-            // Check aspect ratio: standard card is ~1.586 landscape or ~0.63 portrait
-            val isLandscape = physicalAspect in 1.10f..2.20f
-            val isPortrait = physicalAspect in 0.45f..0.88f
+            // Strict aspect ratio check: standard ID-1 card is ~1.586 landscape or ~0.63 portrait
+            val isLandscape = physicalAspect in 1.35f..1.85f
+            val isPortrait = physicalAspect in 0.52f..0.74f
 
             if (!isLandscape && !isPortrait) {
                 continue
@@ -145,6 +181,10 @@ class MlKitCardDetector : CardBoundsDetector {
 
             val targetAspect = if (isLandscape) CARD_ASPECT_RATIO else (1f / CARD_ASPECT_RATIO)
             val aspectDiff = abs(physicalAspect - targetAspect) / targetAspect
+
+            if (aspectDiff > 0.16f && barcodeAnchor == null) {
+                continue // Reject shapes that deviate more than 16% from card proportions when no barcode is present
+            }
 
             var score = 10f * (1f - aspectDiff)
 
@@ -163,6 +203,11 @@ class MlKitCardDetector : CardBoundsDetector {
                 }
             }
 
+            // If no barcode is detected, require candidate to be reasonably centered
+            if (barcodeAnchor == null && (centerX !in 0.20f..0.80f || centerY !in 0.20f..0.80f)) {
+                continue
+            }
+
             if (score > bestScore) {
                 bestScore = score
                 bestObjectBox = CardBounds(
@@ -177,7 +222,9 @@ class MlKitCardDetector : CardBoundsDetector {
             }
         }
 
-        if (bestObjectBox != null) {
+        // Without barcode, require high score (>= 8.5) so background noise is never accepted
+        val minScoreRequired = if (barcodeAnchor != null) 20f else 8.5f
+        if (bestObjectBox != null && bestScore >= minScoreRequired) {
             return bestObjectBox
         }
 

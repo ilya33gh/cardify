@@ -643,13 +643,32 @@ private fun AiCardViewfinder(
             )
             val rawW = screenWPx * screenBounds.width
             val rawH = screenHPx * screenBounds.height
-            // Support small distant cards up to full-width cards
-            val safeW = rawW.coerceIn(screenWPx * 0.18f, screenWPx * 1.05f)
-            val safeH = rawH.coerceIn(screenHPx * 0.10f, screenHPx * 0.85f)
+
+            // Standard ISO/IEC 7810 ID-1 card aspect ratio (85.60 mm × 53.98 mm)
+            val cardAspectRatio = 1.586f
+
+            // Support portrait cards if vertical dimension dominates, otherwise default to landscape
+            val isPortraitCard = rawH > rawW * 1.15f
+
+            val safeW: Float
+            val safeH: Float
+
+            if (isPortraitCard) {
+                safeH = rawH.coerceIn(screenHPx * 0.22f, screenHPx * 0.75f)
+                safeW = safeH / cardAspectRatio
+            } else {
+                safeW = rawW.coerceIn(screenWPx * 0.32f, screenWPx * 0.96f)
+                safeH = safeW / cardAspectRatio
+            }
+
+            // Center the card-shaped frame exactly on the detected card center
+            val centerX = screenWPx * screenBounds.centerX
+            val centerY = screenHPx * screenBounds.centerY
+
+            val rawLeft = centerX - safeW / 2f
+            val rawTop = centerY - safeH / 2f
 
             // Allow frame to track off-screen edges while keeping part of it in view
-            val rawLeft = screenWPx * screenBounds.left
-            val rawTop = screenHPx * screenBounds.top
             val safeLeft = rawLeft.coerceIn(-safeW * 0.70f, screenWPx - safeW * 0.30f)
             val safeTop = rawTop.coerceIn(-safeH * 0.70f, screenHPx - safeH * 0.30f)
 

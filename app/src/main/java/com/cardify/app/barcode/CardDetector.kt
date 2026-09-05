@@ -232,7 +232,11 @@ class CardDetector {
         }
 
         val avgGrad = (totalGrad / (gw * gh)).toInt()
-        val threshold = max(12, avgGrad * 11 / 10)
+        // If scene is monochrome / low-contrast (plain wall, desk, dark room), no card can exist without barcode
+        if (avgGrad < 9 && barcodeAnchor == null) {
+            return null
+        }
+        val threshold = max(18, avgGrad * 12 / 10)
 
         // 3. 1D Edge Projections across the entire frame
         val vLineProj = IntArray(gw)
@@ -266,8 +270,8 @@ class CardDetector {
                 val x1 = vPeaks[i]
                 val x2 = vPeaks[j]
                 val normW = (x2 - x1).toFloat() / gw
-                // Support distant cards (18% width) up to full-screen cards (98% width)
-                if (normW < 0.18f || normW > 0.98f) continue
+                // Support realistic card sizes (28% to 92% width)
+                if (normW < 0.28f || normW > 0.92f) continue
 
                 val expectedNormH = (normW / CARD_ASPECT_RATIO) * aspectAdjustment
 
@@ -277,18 +281,19 @@ class CardDetector {
                         val y2 = hPeaks[m]
                         val normH = (y2 - y1).toFloat() / gh
 
-                        // Must match ID-1 aspect ratio with +-35% tolerance for tilt/perspective
+                        // Must strictly match ID-1 card aspect ratio (+-18% without barcode, +-30% with barcode)
+                        val maxTolerance = if (barcodeAnchor != null) 0.30f else 0.18f
                         val heightDiff = abs(normH - expectedNormH) / expectedNormH
-                        if (heightDiff > 0.35f) continue
+                        if (heightDiff > maxTolerance) continue
 
                         val topEdge = averageAlongH(gradV, y1, x1, x2)
                         val bottomEdge = averageAlongH(gradV, y2, x1, x2)
                         val leftEdge = averageAlongV(gradH, x1, y1, y2)
                         val rightEdge = averageAlongV(gradH, x2, y1, y2)
 
-                        // All 4 edges must have continuous contrast when searching without barcode
+                        // All 4 edges must have real continuous contrast (at least 18 gradient levels)
                         val minEdge = minOf(topEdge, bottomEdge, leftEdge, rightEdge)
-                        if (minEdge < avgGrad * 0.7f && barcodeAnchor == null) continue
+                        if (barcodeAnchor == null && (minEdge < 18f || minEdge < avgGrad * 0.85f)) continue
 
                         val borderAvg = (topEdge + bottomEdge + leftEdge + rightEdge) / 4f
 
@@ -330,7 +335,7 @@ class CardDetector {
         }
 
         // Return edge-detected card if confident, otherwise barcode anchor if available
-        val requiredScore = if (barcodeAnchor != null) 1.5f else 2.2f
+        val requiredScore = if (barcodeAnchor != null) 1.5f else 3.5f
         return if (bestBox != null && bestScore >= requiredScore) {
             bestBox
         } else {
@@ -392,55 +397,75 @@ class CardDetector {
 
 /**
  * Adaptive smoothing filter for Augmented Reality:
- * Reacts instantly (factor 0.88) during motion to eliminate lag,
- * and stabilizes smoothly (factor 0.45) when stationary to eliminate jitter.
+ * Reacts instantly during motion to eliminate lag,
+ * stabilizes smoothly when stationary to eliminate jitter,
+ * and requires multi-frame confirmation before locking on unverified candidates.
  */
 class CardEdgeSmoother(
-    private val decayFrames: Int = 12
+    private val confirmationFrames: Int = 2,
+    private val decayFrames: Int = 6
 ) {
     private var smoothed: CardBounds? = null
+    private var consecutiveDetections = 0
     private var framesWithoutDetection = 0
 
     fun update(detected: CardBounds?): CardBounds? {
         if (detected != null) {
             framesWithoutDetection = 0
-            val prev = smoothed
-            if (prev == null) {
-                smoothed = detected
-            } else {
-                val dx = abs(detected.centerX - prev.centerX)
-                val dy = abs(detected.centerY - prev.centerY)
-                val dw = abs(detected.width - prev.width)
-                val delta = maxOf(dx, dy, dw)
 
-                // Adaptive factor: fast movement snaps instantly for AR feel
-                val factor = when {
-                    delta > 0.06f -> 0.88f // Instant reaction during motion
-                    delta > 0.02f -> 0.70f // Smooth follow
-                    else -> 0.45f          // Stable hold
-                }
-
-                smoothed = CardBounds(
-                    left = prev.left + (detected.left - prev.left) * factor,
-                    top = prev.top + (detected.top - prev.top) * factor,
-                    width = prev.width + (detected.width - prev.width) * factor,
-                    height = prev.height + (detected.height - prev.height) * factor,
-                    confidence = detected.confidence,
-                    hasBarcode = detected.hasBarcode,
-                    barcodeRect = detected.barcodeRect
-                )
+            // If ground-truth barcode is detected, immediately accept without confirmation delay
+            if (detected.hasBarcode) {
+                consecutiveDetections = confirmationFrames
+                smoothed = blend(smoothed, detected)
+                return smoothed
             }
+
+            // Without barcode: require 2 consecutive frames to confirm physical card presence.
+            // Completely eliminates 1-frame camera noise spikes on monochrome/plain backgrounds.
+            consecutiveDetections++
+            if (consecutiveDetections < confirmationFrames && smoothed == null) {
+                return null
+            }
+
+            smoothed = blend(smoothed, detected)
+            return smoothed
         } else {
+            consecutiveDetections = 0
             framesWithoutDetection++
-            if (framesWithoutDetection > decayFrames) {
+            if (framesWithoutDetection >= decayFrames) {
                 smoothed = null
             }
+            return smoothed
         }
-        return smoothed
+    }
+
+    private fun blend(prev: CardBounds?, detected: CardBounds): CardBounds {
+        if (prev == null) return detected
+        val dx = abs(detected.centerX - prev.centerX)
+        val dy = abs(detected.centerY - prev.centerY)
+        val dw = abs(detected.width - prev.width)
+        val delta = maxOf(dx, dy, dw)
+
+        val factor = when {
+            delta > 0.08f -> 0.88f // Instant reaction during fast movement
+            delta > 0.02f -> 0.65f // Smooth follow
+            else -> 0.35f          // Stable hold when stationary
+        }
+
+        return CardBounds(
+            left = prev.left + (detected.left - prev.left) * factor,
+            top = prev.top + (detected.top - prev.top) * factor,
+            width = prev.width + (detected.width - prev.width) * factor,
+            height = prev.height + (detected.height - prev.height) * factor,
+            confidence = detected.confidence,
+            hasBarcode = detected.hasBarcode,
+            barcodeRect = detected.barcodeRect
+        )
     }
 
     fun reset() {
         smoothed = null
+        consecutiveDetections = 0
         framesWithoutDetection = 0
     }
 }
