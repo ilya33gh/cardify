@@ -1,5 +1,6 @@
 package com.cardify.app.domain.util
 
+import android.util.LruCache
 import com.cardify.app.data.local.AiSettingsHelper
 import com.cardify.app.domain.model.LoyaltyCard
 import kotlinx.coroutines.Dispatchers
@@ -694,6 +695,8 @@ object CardSearchHelper {
         )
     }
 
+    private val geminiSearchCache = object : LruCache<String, Map<Long, String>>(64) {}
+
     /**
      * Optional asynchronous semantic query to configured Gemini model.
      * Returns a map of Card ID -> match reason.
@@ -708,7 +711,19 @@ object CardSearchHelper {
         val apiKey = AiSettingsHelper.apiKey.value.trim()
         if (apiKey.isBlank()) return@withContext emptyMap()
         val model = AiSettingsHelper.selectedModel.value.ifBlank { AiSettingsHelper.DEFAULT_GEMINI_MODEL }
-        android.util.Log.d("CardSearchHelper", "queryGeminiSearch using model: $model for query: '$query'")
+
+        val normQuery = query.trim().lowercase()
+        val cacheKey = "$normQuery|${cards.size}_${cards.sumOf { it.id }}"
+        synchronized(geminiSearchCache) {
+            val cached = geminiSearchCache.get(cacheKey)
+            if (cached != null) {
+                android.util.Log.d("CardSearchHelper", "queryGeminiSearch cache hit for: '$query' (0 tokens consumed)")
+                return@withContext cached
+            }
+        }
+
+        val isTokenSaver = AiSettingsHelper.isTokenSaverEnabled.value
+        android.util.Log.d("CardSearchHelper", "queryGeminiSearch using model: $model (tokenSaver=$isTokenSaver) for query: '$query'")
 
         try {
             val urlString = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
@@ -722,22 +737,43 @@ object CardSearchHelper {
                 setRequestProperty("Accept", "application/json")
             }
 
-            val cardsJsonArray = JSONArray()
-            cards.forEach { card ->
-                val obj = JSONObject().apply {
-                    put("id", card.id)
-                    put("title", card.title)
-                    if (!card.categoryName.isNullOrBlank()) put("category", card.categoryName)
-                    if (card.notes.isNotBlank()) put("notes", card.notes)
+            val cardsPayload = if (isTokenSaver) {
+                // Token Saver Mode: Compact list (saves ~80% input tokens per query compared to full JSON)
+                cards.joinToString("\n") { c ->
+                    val cat = if (!c.categoryName.isNullOrBlank()) " [${c.categoryName}]" else ""
+                    "${c.id}: ${c.title}$cat"
                 }
-                cardsJsonArray.put(obj)
+            } else {
+                val cardsJsonArray = JSONArray()
+                cards.forEach { card ->
+                    val obj = JSONObject().apply {
+                        put("id", card.id)
+                        put("title", card.title)
+                        if (!card.categoryName.isNullOrBlank()) put("category", card.categoryName)
+                        if (card.notes.isNotBlank()) put("notes", card.notes)
+                    }
+                    cardsJsonArray.put(obj)
+                }
+                cardsJsonArray.toString()
             }
 
             val isRu = java.util.Locale.getDefault().language == "ru"
-            val prompt = """
+            val prompt = if (isTokenSaver) {
+                """
+                Query: "$query"
+                Cards:
+                $cardsPayload
+
+                Task:
+                Match query to cards logically across languages (e.g. English query -> Russian card).
+                Return ONLY a JSON array: [{"id": <id>, "reason": "<1-3 words in ${if (isRu) "Russian" else "English"}>"}]
+                If none match, return [].
+                """.trimIndent()
+            } else {
+                """
                 User query: "$query".
                 Cards:
-                $cardsJsonArray
+                $cardsPayload
 
                 Task:
                 Identify loyalty cards that logically match the user query (by category, brand synonym, goods/services sold, slang, or translation).
@@ -752,7 +788,8 @@ object CardSearchHelper {
                 Return ONLY a JSON array of objects:
                 [{"id": <id>, "reason": "<short 1-3 word reason in ${if (isRu) "Russian" else "English"}>"}]
                 If no cards match, return empty array [].
-            """.trimIndent()
+                """.trimIndent()
+            }
 
             val requestJson = JSONObject().apply {
                 val contents = JSONArray().apply {
@@ -796,6 +833,9 @@ object CardSearchHelper {
                     if (id != 0L) {
                         map[id] = reason
                     }
+                }
+                synchronized(geminiSearchCache) {
+                    geminiSearchCache.put(cacheKey, map)
                 }
                 map
             } else {

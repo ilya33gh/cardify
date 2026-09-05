@@ -22,8 +22,9 @@ class GeminiCardRecognitionClient : AiCardRecognitionService {
         backImage: Bitmap?,
         existingCategories: List<String>
     ): Result<AiCardRecognitionResult> = withContext(Dispatchers.IO) {
-        val frontJpeg = AiImageUtils.compressBitmapToJpeg(frontImage)
-        val backJpeg = backImage?.let { AiImageUtils.compressBitmapToJpeg(it) }
+        val isTokenSaver = AiSettingsHelper.isTokenSaverEnabled.value
+        val frontJpeg = AiImageUtils.compressBitmapToJpeg(frontImage, isTokenSaver)
+        val backJpeg = backImage?.let { AiImageUtils.compressBitmapToJpeg(it, isTokenSaver) }
         recognizeCardFromBytes(frontJpeg, backJpeg, existingCategories)
     }
 
@@ -38,9 +39,10 @@ class GeminiCardRecognitionClient : AiCardRecognitionService {
         }
 
         val model = AiSettingsHelper.selectedModel.value.ifBlank { AiSettingsHelper.DEFAULT_GEMINI_MODEL }
+        val isTokenSaver = AiSettingsHelper.isTokenSaverEnabled.value
 
-        val optimizedFront = AiImageUtils.optimizeJpegBytes(frontJpegBytes)
-        val optimizedBack = backJpegBytes?.let { AiImageUtils.optimizeJpegBytes(it) }
+        val optimizedFront = AiImageUtils.optimizeJpegBytes(frontJpegBytes, isTokenSaver)
+        val optimizedBack = backJpegBytes?.let { AiImageUtils.optimizeJpegBytes(it, isTokenSaver) }
 
         val prompt = buildRecognitionPrompt(existingCategories)
 

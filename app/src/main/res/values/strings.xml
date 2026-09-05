@@ -251,6 +251,8 @@
     <string name="ai_capture_manual_action">Заполнить вручную</string>
     <string name="card_tracking_title">Слежение за картой</string>
     <string name="card_tracking_subtitle">Динамическая рамка следует за физической картой в кадре</string>
+    <string name="ai_token_saver_title">Экономия токенов</string>
+    <string name="ai_token_saver_subtitle">Снижает расход токенов: оптимизирует размер фото, включает кэш и оффлайн-приоритет в поиске</string>
     <string name="scanner_hint_align_barcode">Наведите камеру на штрихкод или QR-код</string>
     <string name="scanner_barcode_detected">Штрихкод обнаружен</string>
     <string name="scanner_qr_detected">QR-код обнаружен</string>

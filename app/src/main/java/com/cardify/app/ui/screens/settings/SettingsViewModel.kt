@@ -32,6 +32,7 @@ data class SecurityTuple(
 
 data class AiTuple(
     val isEnabled: Boolean,
+    val isTokenSaver: Boolean,
     val provider: AiProvider,
     val apiKey: String,
     val model: String,
@@ -59,6 +60,7 @@ data class SettingsUiState(
     val isImporting: Boolean = false,
     val isCardTrackingEnabled: Boolean = true,
     val isAiEnabled: Boolean = false,
+    val isTokenSaverEnabled: Boolean = true,
     val aiProvider: AiProvider = AiProvider.GEMINI,
     val aiApiKey: String = "",
     val aiModel: String = AiSettingsHelper.DEFAULT_GEMINI_MODEL,
@@ -103,14 +105,18 @@ class SettingsViewModel(
     }
 
     private val aiTupleState = combine(
-        combine(AiSettingsHelper.isAiEnabled, AiSettingsHelper.selectedProvider, AiSettingsHelper.apiKey) { enabled, provider, key ->
-            Triple(enabled, provider, key)
+        combine(AiSettingsHelper.isAiEnabled, AiSettingsHelper.isTokenSaverEnabled, AiSettingsHelper.selectedProvider, AiSettingsHelper.apiKey) { enabled, tokenSaver, provider, key ->
+            listOf(enabled, tokenSaver, provider, key)
         },
         combine(AiSettingsHelper.selectedModel, _isTestingAiConnection, _aiTestConnectionResult) { model, testing, result ->
             Triple(model, testing, result)
         }
-    ) { (enabled, provider, key), (model, testing, result) ->
-        AiTuple(enabled, provider, key, model, testing, result)
+    ) { aiBaseList, (model, testing, result) ->
+        val enabled = aiBaseList[0] as Boolean
+        val tokenSaver = aiBaseList[1] as Boolean
+        val provider = aiBaseList[2] as AiProvider
+        val key = aiBaseList[3] as String
+        AiTuple(enabled, tokenSaver, provider, key, model, testing, result)
     }
 
     private val displayAndSecurityState = combine(themeTupleState, securityState) { theme, sec ->
@@ -143,6 +149,7 @@ class SettingsViewModel(
             isImporting = importing,
             isCardTrackingEnabled = isCardTracking,
             isAiEnabled = ai.isEnabled,
+            isTokenSaverEnabled = ai.isTokenSaver,
             aiProvider = ai.provider,
             aiApiKey = ai.apiKey,
             aiModel = ai.model,
@@ -196,6 +203,10 @@ class SettingsViewModel(
 
     fun setAiEnabled(context: Context, enabled: Boolean) {
         AiSettingsHelper.setAiEnabled(context, enabled)
+    }
+
+    fun setTokenSaverEnabled(context: Context, enabled: Boolean) {
+        AiSettingsHelper.setTokenSaverEnabled(context, enabled)
     }
 
     fun setAiProvider(context: Context, provider: AiProvider) {

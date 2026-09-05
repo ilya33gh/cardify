@@ -34,6 +34,7 @@ object AiSettingsHelper {
     private const val KEY_GEMINI_API_KEY = "gemini_api_key"
     private const val KEY_GEMINI_MODEL = "gemini_model"
     private const val KEY_CACHED_MODELS = "cached_gemini_models"
+    private const val KEY_TOKEN_SAVER_ENABLED = "token_saver_enabled"
 
     const val DEFAULT_GEMINI_MODEL = "gemini-2.0-flash"
 
@@ -54,6 +55,9 @@ object AiSettingsHelper {
 
     private val _isAiEnabled = MutableStateFlow(false)
     val isAiEnabled: StateFlow<Boolean> = _isAiEnabled.asStateFlow()
+
+    private val _isTokenSaverEnabled = MutableStateFlow(true)
+    val isTokenSaverEnabled: StateFlow<Boolean> = _isTokenSaverEnabled.asStateFlow()
 
     private val _selectedProvider = MutableStateFlow(AiProvider.GEMINI)
     val selectedProvider: StateFlow<AiProvider> = _selectedProvider.asStateFlow()
@@ -92,6 +96,7 @@ object AiSettingsHelper {
         }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _isAiEnabled.value = prefs.getBoolean(KEY_AI_ENABLED, false)
+        _isTokenSaverEnabled.value = prefs.getBoolean(KEY_TOKEN_SAVER_ENABLED, true)
         val providerId = prefs.getString(KEY_AI_PROVIDER, AiProvider.GEMINI.id) ?: AiProvider.GEMINI.id
         _selectedProvider.value = AiProvider.fromId(providerId)
         _apiKey.value = prefs.getString(KEY_GEMINI_API_KEY, "") ?: ""
@@ -123,6 +128,12 @@ object AiSettingsHelper {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_AI_ENABLED, enabled).apply()
         _isAiEnabled.value = enabled
+    }
+
+    fun setTokenSaverEnabled(context: Context, enabled: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_TOKEN_SAVER_ENABLED, enabled).apply()
+        _isTokenSaverEnabled.value = enabled
     }
 
     fun setProvider(context: Context, provider: AiProvider) {

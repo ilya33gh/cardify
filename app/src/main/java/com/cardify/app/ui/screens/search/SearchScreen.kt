@@ -70,6 +70,7 @@ fun SearchScreen(
     val windowSizeInfo = MaterialThemeAdaptive
 
     val isAiEnabled by AiSettingsHelper.isAiEnabled.collectAsState()
+    val isTokenSaverEnabled by AiSettingsHelper.isTokenSaverEnabled.collectAsState()
     val isAiFeatureAvailable = AiSettingsHelper.isAiSupported && isAiEnabled
 
     // If AI feature is disabled in settings, ensure AI search mode is off
@@ -79,10 +80,26 @@ fun SearchScreen(
     var isGeminiSearching by remember { mutableStateOf(false) }
 
     // Concurrently trigger Gemini query if user has AI enabled and is in AI search mode
-    LaunchedEffect(searchQuery, effectiveAiActive) {
+    LaunchedEffect(searchQuery, effectiveAiActive, isTokenSaverEnabled) {
         val q = searchQuery.trim()
         geminiMatchedMap = emptyMap()
-        if (effectiveAiActive && q.length >= 2) {
+        val minLen = if (isTokenSaverEnabled) 3 else 2
+        if (effectiveAiActive && q.length >= minLen) {
+            // Debounce input to prevent burning tokens on intermediate typing strokes
+            val debounceMs = if (isTokenSaverEnabled) 450L else 250L
+            kotlinx.coroutines.delay(debounceMs)
+
+            // In token saver mode: check if local engine already found confident matches
+            if (isTokenSaverEnabled) {
+                val localMatches = CardSearchHelper.searchAi(cards, q)
+                val hasConfidentMatch = localMatches.any { it.score >= 800 }
+                if (hasConfidentMatch) {
+                    // Confident local match found; save tokens by skipping remote LLM call
+                    isGeminiSearching = false
+                    return@LaunchedEffect
+                }
+            }
+
             isGeminiSearching = true
             val aiResults = CardSearchHelper.queryGeminiSearch(q, cards)
             geminiMatchedMap = aiResults
