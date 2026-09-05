@@ -6,26 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -100,179 +87,41 @@ fun CardDetailSheet(
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val scrollState = rememberScrollState()
 
-    var isExpanded by remember { mutableStateOf(false) }
-
-    val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-    val initialSheetHeight = remember(card.barcodeFormat, card.categoryName, screenHeight, navBarsBottom) {
-        val is2D = card.barcodeFormat.is2D
-        val hasCat = !card.categoryName.isNullOrBlank()
-        val baseDp = when {
-            is2D && hasCat -> 530.dp
-            is2D -> 485.dp
-            hasCat -> 460.dp
-            else -> 415.dp
-        }
-        minOf(baseDp + navBarsBottom, screenHeight * 0.62f)
-    }
-
-    val targetSheetHeight = if (isExpanded) {
-        screenHeight * 0.88f
-    } else {
-        initialSheetHeight
-    }
-
-    var dragAccumulator by remember { mutableFloatStateOf(0f) }
-
-    val nestedScrollConnection = remember(hasExtraContent, isExpanded) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!hasExtraContent) return Offset.Zero
-                val delta = available.y
-
-                // Only handle intentional direct user touch input
-                if (source != NestedScrollSource.UserInput) return Offset.Zero
-
-                if (!isExpanded) {
-                    // When collapsed: swiping UP expands the sheet.
-                    if (delta < 0) {
-                        dragAccumulator += delta
-                        if (dragAccumulator < -40f) {
-                            hapticHelper.performClick()
-                            isExpanded = true
-                            dragAccumulator = 0f
-                            // Consume to prevent scroll jump during expansion
-                            return Offset(0f, delta)
-                        }
-                    } else {
-                        // Dragging down while collapsed: reset accumulator and allow ModalBottomSheet dismiss
-                        dragAccumulator = 0f
-                    }
-                } else {
-                    // When expanded: only collapse when at the very top of content (scrollState.value == 0) and swiping DOWN.
-                    if (scrollState.value == 0 && delta > 0) {
-                        dragAccumulator += delta
-                        if (dragAccumulator > 50f) {
-                            hapticHelper.performClick()
-                            isExpanded = false
-                            dragAccumulator = 0f
-                            return Offset(0f, delta)
-                        }
-                        // Consume downward drag at top of scroll so ModalBottomSheet does not start dismissing prematurely
-                        return Offset(0f, delta)
-                    } else {
-                        dragAccumulator = 0f
-                    }
-                }
-                return Offset.Zero
-            }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                if (consumed.y != 0f) {
-                    dragAccumulator = 0f
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                dragAccumulator = 0f
-                return Velocity.Zero
-            }
-        }
-    }
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = !hasExtraContent
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheetState,
         shape = BottomSheetTopShape,
         containerColor = bottomSheetContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        if (hasExtraContent) {
-                            hapticHelper.performClick()
-                            isExpanded = !isExpanded
-                        }
-                    }
-                    .pointerInput(hasExtraContent, isExpanded) {
-                        if (!hasExtraContent) return@pointerInput
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            var totalY = 0f
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val drag = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!drag.pressed) break
-                                val deltaY = drag.position.y - drag.previousPosition.y
-                                totalY += deltaY
-                                if (!isExpanded && totalY < -35f) {
-                                    drag.consume()
-                                    hapticHelper.performClick()
-                                    isExpanded = true
-                                    break
-                                } else if (isExpanded && totalY > 40f) {
-                                    drag.consume()
-                                    hapticHelper.performClick()
-                                    isExpanded = false
-                                    break
-                                }
-                                // If collapsed and dragging down, do NOT consume:
-                                // let ModalBottomSheet dismiss naturally!
-                            }
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                BottomSheetDefaults.DragHandle(
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-            }
+            BottomSheetDefaults.DragHandle(
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
         }
     ) {
-
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = 620.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .animateContentSize(
-                    animationSpec = tween(
-                        durationMillis = 300,
-                        easing = FastOutSlowInEasing
-                    )
-                )
                 .then(
                     if (hasExtraContent) {
-                        Modifier
-                            .height(targetSheetHeight)
-                            .nestedScroll(nestedScrollConnection)
+                        Modifier.heightIn(min = screenHeight * 0.52f)
                     } else {
                         Modifier.wrapContentHeight()
                     }
-                ),
-            contentAlignment = Alignment.TopCenter
+                )
+                .verticalScroll(scrollState)
+                .padding(horizontal = windowSizeInfo.horizontalPadding)
+                .padding(top = 4.dp, bottom = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Scrollable Content Column
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = windowSizeInfo.horizontalPadding)
-                    .padding(top = 4.dp, bottom = 96.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
                 // Category Capsule Header (if present)
                 if (!card.categoryName.isNullOrBlank()) {
                     val localizedRes = getLocalizedCategoryRes(card.categoryName)
@@ -353,6 +202,119 @@ fun CardDetailSheet(
                 // Brightness Control Slider
                 ExpressiveBrightnessSlider(modifier = Modifier.fillMaxWidth())
 
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Action Toolbar (Copy, Share, Edit, Delete) placed in-place between brightness and additional blocks
+                val copiedToastText = stringResource(R.string.copied_toast)
+                val shareTitleText = stringResource(R.string.share_title)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Left Pill Container: Action icons (Copy, Share, Edit) with fixed compact spacing
+                    Surface(
+                        modifier = Modifier.height(60.dp),
+                        shape = PillShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        tonalElevation = 2.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            // Copy Action
+                            IconButton(
+                                onClick = {
+                                    hapticHelper.performClick()
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    val clip = ClipData.newPlainText("Cardify Code", card.barcodeValue)
+                                    clipboard.setPrimaryClip(clip)
+                                    Toast.makeText(context, copiedToastText, Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.copy_action),
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            // Share Action
+                            IconButton(
+                                onClick = {
+                                    hapticHelper.performClick()
+                                    val deepLink = com.cardify.app.domain.util.CardDeepLinkHelper.createDeepLink(card)
+                                    val sendIntent = Intent().apply {
+                                        action = Intent.ACTION_SEND
+                                        putExtra(Intent.EXTRA_TEXT, deepLink)
+                                        type = "text/plain"
+                                    }
+                                    context.startActivity(Intent.createChooser(sendIntent, shareTitleText))
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = stringResource(R.string.share_action),
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            // Edit Action
+                            IconButton(
+                                onClick = {
+                                    hapticHelper.performClick()
+                                    onEditCard(card.id)
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = stringResource(R.string.edit_action),
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    // Right Dedicated Delete Button
+                    Surface(
+                        onClick = {
+                            hapticHelper.performClick()
+                            showDeleteConfirm = true
+                        },
+                        modifier = Modifier.size(60.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        tonalElevation = 2.dp
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Delete,
+                                contentDescription = stringResource(R.string.delete_action),
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
+
                 // Notes & Additional Details (Settings-style individual plashkas)
                 if (hasExtraContent) {
                     Spacer(modifier = Modifier.height(18.dp))
@@ -361,7 +323,6 @@ fun CardDetailSheet(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        val copiedToastText = stringResource(R.string.copied_toast)
 
                         // 1. Notes Plashka (hidden by default in peek, revealed upon expansion)
                         if (card.notes.isNotBlank()) {
@@ -554,134 +515,6 @@ fun CardDetailSheet(
                 }
             }
 
-            // Pinned Bottom Action Toolbar with subtle gradient backdrop
-            val copiedToastText = stringResource(R.string.copied_toast)
-            val shareTitleText = stringResource(R.string.share_title)
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                bottomSheetContainerColor.copy(alpha = 0.88f),
-                                bottomSheetContainerColor
-                            )
-                        )
-                    )
-                    .padding(horizontal = windowSizeInfo.horizontalPadding, vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    modifier = Modifier.wrapContentWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Left Pill Container: Action icons (Copy, Share, Edit) with fixed compact spacing
-                    Surface(
-                        modifier = Modifier.height(64.dp),
-                        shape = PillShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        tonalElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Copy Action
-                            IconButton(
-                                onClick = {
-                                    hapticHelper.performClick()
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = ClipData.newPlainText("Cardify Code", card.barcodeValue)
-                                    clipboard.setPrimaryClip(clip)
-                                    Toast.makeText(context, copiedToastText, Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier.size(52.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ContentCopy,
-                                    contentDescription = stringResource(R.string.copy_action),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            // Share Action
-                            IconButton(
-                                onClick = {
-                                    hapticHelper.performClick()
-                                    val deepLink = com.cardify.app.domain.util.CardDeepLinkHelper.createDeepLink(card)
-                                    val sendIntent = Intent().apply {
-                                        action = Intent.ACTION_SEND
-                                        putExtra(Intent.EXTRA_TEXT, deepLink)
-                                        type = "text/plain"
-                                    }
-                                    context.startActivity(Intent.createChooser(sendIntent, shareTitleText))
-                                },
-                                modifier = Modifier.size(52.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Share,
-                                    contentDescription = stringResource(R.string.share_action),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            // Edit Action
-                            IconButton(
-                                onClick = {
-                                    hapticHelper.performClick()
-                                    onEditCard(card.id)
-                                },
-                                modifier = Modifier.size(52.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
-                                    contentDescription = stringResource(R.string.edit_action),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    // Right Dedicated Delete Button
-                    Surface(
-                        onClick = {
-                            hapticHelper.performClick()
-                            showDeleteConfirm = true
-                        },
-                        modifier = Modifier.size(64.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        tonalElevation = 2.dp
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Delete,
-                                contentDescription = stringResource(R.string.delete_action),
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 
     if (showDeleteConfirm) {
