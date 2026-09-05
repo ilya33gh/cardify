@@ -482,25 +482,61 @@ private fun CardFormInputs(
         softWrap = false
     )
 
-    // Expiry Date Field (always filled manually by user, with optional DatePicker dialog)
-    val context = LocalContext.current
-    val calendar = remember { java.util.Calendar.getInstance() }
-    val datePickerDialog = remember(context) {
-        android.app.DatePickerDialog(
-            context,
-            { _, year, month, dayOfMonth ->
-                val formatted = String.format("%02d.%02d.%04d", dayOfMonth, month + 1, year)
-                viewModel.onExpiryDateChanged(formatted)
+    // Modern Material 3 Date Picker Dialog
+    var showDatePickerDialog by remember { mutableStateOf(false) }
+    val datePickerState = rememberDatePickerState()
+
+    if (showDatePickerDialog) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePickerDialog = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+                            cal.timeInMillis = millis
+                            val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+                            val month = cal.get(java.util.Calendar.MONTH) + 1
+                            val year = cal.get(java.util.Calendar.YEAR)
+                            val formatted = String.format("%02d.%02d.%04d", day, month, year)
+                            viewModel.onExpiryDateChanged(formatted)
+                        }
+                        showDatePickerDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.save_action))
+                }
             },
-            calendar.get(java.util.Calendar.YEAR),
-            calendar.get(java.util.Calendar.MONTH),
-            calendar.get(java.util.Calendar.DAY_OF_MONTH)
-        )
+            dismissButton = {
+                TextButton(onClick = { showDatePickerDialog = false }) {
+                    Text(stringResource(R.string.cancel_action))
+                }
+            },
+            shape = RoundedCornerShape(28.dp),
+            colors = DatePickerDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+        ) {
+            DatePicker(
+                state = datePickerState,
+                title = {
+                    Text(
+                        text = stringResource(R.string.card_expiry_label),
+                        modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            )
+        }
     }
 
+    // Expiry Date Field (Auto-dots insertion, manual typing + modern M3 DatePicker button, no leading icon)
     OutlinedTextField(
         value = uiState.expiryDate,
-        onValueChange = { viewModel.onExpiryDateChanged(it) },
+        onValueChange = { newText ->
+            val formatted = formatExpiryDateWithDots(newText, uiState.expiryDate)
+            viewModel.onExpiryDateChanged(formatted)
+        },
         label = { Text(stringResource(R.string.card_expiry_label)) },
         placeholder = {
             Text(
@@ -508,9 +544,9 @@ private fun CardFormInputs(
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansFlexSlantedHint)
             )
         },
-        leadingIcon = { Icon(Icons.Rounded.CalendarToday, contentDescription = null) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         trailingIcon = {
-            IconButton(onClick = { datePickerDialog.show() }) {
+            IconButton(onClick = { showDatePickerDialog = true }) {
                 Icon(
                     imageVector = Icons.Rounded.CalendarMonth,
                     contentDescription = stringResource(R.string.card_expiry_label),
@@ -533,7 +569,7 @@ private fun CardFormInputs(
             }
     )
 
-    // Support Phone Field
+    // Support Phone Field (no leading icon)
     OutlinedTextField(
         value = uiState.supportPhone,
         onValueChange = { viewModel.onSupportPhoneChanged(it) },
@@ -544,7 +580,6 @@ private fun CardFormInputs(
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansFlexSlantedHint)
             )
         },
-        leadingIcon = { Icon(Icons.Rounded.SupportAgent, contentDescription = null) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         singleLine = true,
         shape = ExpressiveButtonShape,
@@ -561,7 +596,7 @@ private fun CardFormInputs(
             }
     )
 
-    // Linked Phone Field
+    // Linked Phone Field (no leading icon)
     OutlinedTextField(
         value = uiState.linkedPhone,
         onValueChange = { viewModel.onLinkedPhoneChanged(it) },
@@ -572,7 +607,6 @@ private fun CardFormInputs(
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansFlexSlantedHint)
             )
         },
-        leadingIcon = { Icon(Icons.Rounded.Smartphone, contentDescription = null) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         singleLine = true,
         shape = ExpressiveButtonShape,
@@ -589,7 +623,7 @@ private fun CardFormInputs(
             }
     )
 
-    // Store Website Field
+    // Store Website Field (no leading icon)
     OutlinedTextField(
         value = uiState.website,
         onValueChange = { viewModel.onWebsiteChanged(it) },
@@ -600,7 +634,6 @@ private fun CardFormInputs(
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansFlexSlantedHint)
             )
         },
-        leadingIcon = { Icon(Icons.Rounded.Language, contentDescription = null) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
         singleLine = true,
         shape = ExpressiveButtonShape,
@@ -616,4 +649,20 @@ private fun CardFormInputs(
                 }
             }
     )
+}
+
+private fun formatExpiryDateWithDots(newText: String, oldText: String): String {
+    if (newText.length < oldText.length) {
+        return if (oldText.endsWith(".") && newText == oldText.dropLast(1)) {
+            newText.dropLast(1)
+        } else {
+            newText
+        }
+    }
+    val digits = newText.filter { it.isDigit() }.take(8)
+    return when {
+        digits.length <= 2 -> digits + if (digits.length == 2 && newText.length > oldText.length) "." else ""
+        digits.length <= 4 -> "${digits.take(2)}.${digits.substring(2)}" + if (digits.length == 4 && newText.length > oldText.length) "." else ""
+        else -> "${digits.take(2)}.${digits.substring(2, 4)}.${digits.substring(4)}"
+    }
 }
