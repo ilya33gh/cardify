@@ -68,14 +68,20 @@ fun SearchScreen(
     val hapticHelper = rememberHapticHelper()
     val windowSizeInfo = MaterialThemeAdaptive
 
+    val isAiEnabled by AiSettingsHelper.isAiEnabled.collectAsState()
+    val isAiFeatureAvailable = AiSettingsHelper.isAiSupported && isAiEnabled
+
+    // If AI feature is disabled in settings, ensure AI search mode is off
+    val effectiveAiActive = isAiSearchActive && isAiFeatureAvailable
+
     var geminiMatchedMap by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var isGeminiSearching by remember { mutableStateOf(false) }
 
     // Concurrently trigger Gemini query if user has AI enabled and is in AI search mode
-    LaunchedEffect(searchQuery, isAiSearchActive) {
+    LaunchedEffect(searchQuery, effectiveAiActive) {
         val q = searchQuery.trim()
         geminiMatchedMap = emptyMap()
-        if (isAiSearchActive && q.length >= 2 && AiSettingsHelper.isAiSupported && AiSettingsHelper.isAiEnabled.value) {
+        if (effectiveAiActive && q.length >= 2) {
             isGeminiSearching = true
             val aiResults = CardSearchHelper.queryGeminiSearch(q, cards)
             geminiMatchedMap = aiResults
@@ -86,11 +92,11 @@ fun SearchScreen(
     }
 
     // Filter cards using either standard comprehensive search or local/LLM smart AI search
-    val searchResults = remember(cards, searchQuery, isAiSearchActive, geminiMatchedMap) {
+    val searchResults = remember(cards, searchQuery, effectiveAiActive, geminiMatchedMap) {
         val query = searchQuery.trim()
         if (query.isBlank()) {
             emptyList()
-        } else if (!isAiSearchActive) {
+        } else if (!effectiveAiActive) {
             // Standard search matching all primary and new additional fields
             cards.filter { card ->
                 CardSearchHelper.matchesStandard(card, query)
@@ -115,7 +121,7 @@ fun SearchScreen(
                         matches.add(
                             SearchMatchResult(
                                 card = card,
-                                matchReason = "✨ $geminiReason",
+                                matchReason = geminiReason,
                                 isAiMatch = true,
                                 score = 850
                             )
@@ -161,14 +167,14 @@ fun SearchScreen(
 
     val quickSuggestionChips = remember {
         listOf(
-            "🛒 Продукты" to "продукты",
-            "💊 Аптеки" to "аптека",
-            "☕ Кафе и еда" to "кафе",
-            "👗 Одежда" to "одежда",
-            "💄 Косметика" to "косметика",
-            "⛽ Заправки" to "заправка",
-            "🛠️ Ремонт" to "ремонт",
-            "📱 Техника" to "техника"
+            "Продукты" to "продукты",
+            "Аптеки" to "аптека",
+            "Кафе и еда" to "кафе",
+            "Одежда" to "одежда",
+            "Косметика" to "косметика",
+            "Заправки" to "заправка",
+            "Ремонт" to "ремонт",
+            "Техника" to "техника"
         )
     }
 
@@ -192,12 +198,12 @@ fun SearchScreen(
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Leading Icon: Search or AI Sparkles
-                Crossfade(targetState = isAiSearchActive, label = "searchIconCrossfade") { isAi ->
+                // Leading Icon: Search or AI Sparkles with Monet tertiary accent
+                Crossfade(targetState = effectiveAiActive, label = "searchIconCrossfade") { isAi ->
                     Icon(
                         imageVector = if (isAi) Icons.Rounded.AutoAwesome else Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (isAi) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -209,7 +215,7 @@ fun SearchScreen(
                     onValueChange = { searchQuery = it },
                     placeholder = {
                         Text(
-                            text = if (isAiSearchActive) {
+                            text = if (effectiveAiActive) {
                                 stringResource(R.string.ai_search_placeholder)
                             } else {
                                 stringResource(R.string.search_placeholder)
@@ -242,29 +248,31 @@ fun SearchScreen(
                     singleLine = true
                 )
 
-                // Dedicated AI Search Toggle Button inside Search Bar
-                Surface(
-                    shape = CircleShape,
-                    color = if (isAiSearchActive) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    IconButton(
-                        onClick = {
-                            hapticHelper.performClick()
-                            isAiSearchActive = !isAiSearchActive
-                        },
-                        modifier = Modifier.fillMaxSize()
+                // Dedicated AI Search Toggle Button inside Search Bar (shown only if AI enabled in Settings)
+                if (isAiFeatureAvailable) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (effectiveAiActive) MaterialTheme.colorScheme.tertiaryContainer else Color.Transparent,
+                        modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = stringResource(R.string.ai_search_button),
-                            tint = if (isAiSearchActive) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        IconButton(
+                            onClick = {
+                                hapticHelper.performClick()
+                                isAiSearchActive = !isAiSearchActive
                             },
-                            modifier = Modifier.size(20.dp)
-                        )
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = stringResource(R.string.ai_search_button),
+                                tint = if (effectiveAiActive) {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.tertiary
+                                },
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
 
@@ -289,68 +297,81 @@ fun SearchScreen(
             }
         }
 
-        // Filter / Suggestion Chips Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = windowSizeInfo.horizontalPadding, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Expressive AI Search Toggle Chip
-            FilterChip(
-                selected = isAiSearchActive,
-                onClick = {
-                    hapticHelper.performClick()
-                    isAiSearchActive = !isAiSearchActive
-                },
-                label = {
-                    Text(
-                        text = stringResource(R.string.ai_search_mode),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = OnestFamily,
-                            fontWeight = if (isAiSearchActive) FontWeight.Bold else FontWeight.Medium
-                        )
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                },
-                shape = CircleShape,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary
-                )
-            )
-
-            // When AI Search is active or when user wants quick suggestions
-            if (isAiSearchActive) {
-                quickSuggestionChips.forEach { (label, term) ->
-                    SuggestionChip(
-                        onClick = {
-                            hapticHelper.performClick()
-                            searchQuery = term
-                        },
-                        label = {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = OnestFamily,
-                                    fontSize = 13.sp
-                                )
+        // Filter / Suggestion Chips Row (shown only if AI feature is enabled in Settings)
+        if (isAiFeatureAvailable) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = windowSizeInfo.horizontalPadding, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Expressive AI Search Toggle Chip with Monet tertiary styling
+                FilterChip(
+                    selected = effectiveAiActive,
+                    onClick = {
+                        hapticHelper.performClick()
+                        isAiSearchActive = !isAiSearchActive
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.ai_search_mode),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = OnestFamily,
+                                fontWeight = if (effectiveAiActive) FontWeight.Bold else FontWeight.SemiBold,
+                                fontSize = 14.sp
                             )
-                        },
-                        shape = CircleShape,
-                        colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         )
-                    )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        iconColor = MaterialTheme.colorScheme.tertiary,
+                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onTertiaryContainer
+                    ),
+                    modifier = Modifier.height(42.dp)
+                )
+
+                // When AI Search is active: Larger, comfortable suggestion chips
+                if (effectiveAiActive) {
+                    quickSuggestionChips.forEach { (label, term) ->
+                        Surface(
+                            onClick = {
+                                hapticHelper.performClick()
+                                searchQuery = term
+                            },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            tonalElevation = 1.dp,
+                            modifier = Modifier.height(42.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 18.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = OnestFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -379,9 +400,9 @@ fun SearchScreen(
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(2.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            .height(3.dp),
+                        color = MaterialTheme.colorScheme.tertiary,
+                        trackColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f)
                     )
                 }
 
@@ -405,25 +426,38 @@ fun SearchScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                                contentColor = MaterialTheme.colorScheme.primary,
+                                color = if (effectiveAiActive) {
+                                    MaterialTheme.colorScheme.tertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                },
+                                contentColor = if (effectiveAiActive) {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
                                 modifier = Modifier.size(80.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = if (isAiSearchActive) {
+                                        imageVector = if (effectiveAiActive) {
                                             Icons.Rounded.AutoAwesome
                                         } else {
                                             Icons.AutoMirrored.Rounded.ManageSearch
                                         },
                                         contentDescription = null,
+                                        tint = if (effectiveAiActive) {
+                                            MaterialTheme.colorScheme.onTertiaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
                                         modifier = Modifier.size(44.dp)
                                     )
                                 }
                             }
                             Spacer(modifier = Modifier.height(18.dp))
                             Text(
-                                text = if (isAiSearchActive) {
+                                text = if (effectiveAiActive) {
                                     stringResource(R.string.ai_search_button)
                                 } else {
                                     stringResource(R.string.search_prompt_title)
@@ -437,7 +471,7 @@ fun SearchScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = if (isAiSearchActive) {
+                                text = if (effectiveAiActive) {
                                     stringResource(R.string.ai_search_empty_hint)
                                 } else {
                                     stringResource(R.string.search_prompt_subtitle)
@@ -450,18 +484,23 @@ fun SearchScreen(
                                 textAlign = TextAlign.Center
                             )
 
-                            if (!isAiSearchActive) {
+                            if (isAiFeatureAvailable && !effectiveAiActive) {
                                 Spacer(modifier = Modifier.height(16.dp))
-                                OutlinedButton(
+                                Button(
                                     onClick = {
                                         hapticHelper.performClick()
                                         isAiSearchActive = true
                                     },
-                                    shape = CircleShape
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.AutoAwesome,
                                         contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -525,8 +564,8 @@ fun SearchScreen(
                                 textAlign = TextAlign.Center
                             )
 
-                            // Quick Action to try AI search if standard search returned 0 results
-                            if (!isAiSearchActive) {
+                            // Quick Action to try AI search if standard search returned 0 results (only if AI is enabled)
+                            if (isAiFeatureAvailable && !effectiveAiActive) {
                                 Spacer(modifier = Modifier.height(18.dp))
                                 Button(
                                     onClick = {
@@ -535,14 +574,14 @@ fun SearchScreen(
                                     },
                                     shape = CircleShape,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                                     )
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.AutoAwesome,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))

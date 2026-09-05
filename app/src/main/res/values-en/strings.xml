@@ -10,14 +10,14 @@
     <string name="ai_search_empty_hint">Smart search understands categories, store slang, and goods ("groceries", "pharmacy", "clothes")</string>
     <string name="ai_search_find_with_ai">Search with AI</string>
     <string name="ai_search_active_badge">AI search active</string>
-    <string name="ai_search_chip_groceries">🛒 Groceries</string>
-    <string name="ai_search_chip_pharmacy">💊 Pharmacy</string>
-    <string name="ai_search_chip_cafe">☕ Cafes &amp; Food</string>
-    <string name="ai_search_chip_clothes">👗 Clothes</string>
-    <string name="ai_search_chip_cosmetics">💄 Cosmetics</string>
-    <string name="ai_search_chip_gas">⛽ Gas stations</string>
-    <string name="ai_search_chip_home">🛠️ Home &amp; DIY</string>
-    <string name="ai_search_chip_tech">📱 Electronics</string>
+    <string name="ai_search_chip_groceries">Groceries</string>
+    <string name="ai_search_chip_pharmacy">Pharmacy</string>
+    <string name="ai_search_chip_cafe">Cafes &amp; Food</string>
+    <string name="ai_search_chip_clothes">Clothes</string>
+    <string name="ai_search_chip_cosmetics">Cosmetics</string>
+    <string name="ai_search_chip_gas">Gas stations</string>
+    <string name="ai_search_chip_home">Home &amp; DIY</string>
+    <string name="ai_search_chip_tech">Electronics</string>
     <string name="all_categories">All</string>
     <string name="all_cards_tab">Cards</string>
     <string name="favorites_tab">Favorites</string>
@@ -199,9 +199,9 @@
 
     <!-- AI Features -->
     <string name="ai_section_title">AI Features</string>
-    <string name="ai_section_subtitle">Smart card autofill powered by artificial intelligence</string>
-    <string name="ai_enable_title">AI Autofill</string>
-    <string name="ai_enable_subtitle">Recognize store name, color and category from photos</string>
+    <string name="ai_section_subtitle">Smart card recognition and search powered by artificial intelligence</string>
+    <string name="ai_enable_title">AI integration</string>
+    <string name="ai_enable_subtitle">Card recognition and smart search by categories and brands</string>
     <string name="ai_provider_title">AI Provider</string>
     <string name="ai_api_key_title">API Key</string>
     <string name="ai_api_key_hint">Paste Google Gemini API key</string>
@@ -212,7 +212,7 @@
     <string name="ai_test_connection_success">Key is valid! Model \"%s\" is ready</string>
     <string name="ai_test_connection_error">Connection error: %s</string>
     <string name="ai_privacy_note">Card photos are sent to Google Gemini only during autofill. Barcodes are scanned locally.</string>
-    <string name="ai_autofill_fab_label">AI Autofill</string>
+    <string name="ai_autofill_fab_label">AI integration</string>
     <string name="ai_fab_action">AI Scan</string>
     <string name="ai_provider_gemini">Google Gemini</string>
     <string name="ai_provider_openai">OpenAI</string>

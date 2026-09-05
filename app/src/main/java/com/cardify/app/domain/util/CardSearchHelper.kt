@@ -530,7 +530,7 @@ object CardSearchHelper {
                         results.add(
                             SearchMatchResult(
                                 card = card,
-                                matchReason = "✨ Синоним: $canonicalName",
+                                matchReason = "Синоним: $canonicalName",
                                 isAiMatch = true,
                                 score = score
                             )
@@ -561,7 +561,7 @@ object CardSearchHelper {
                         results.add(
                             SearchMatchResult(
                                 card = card,
-                                matchReason = "✨ ${concept.displayName}",
+                                matchReason = concept.displayName,
                                 isAiMatch = true,
                                 score = score
                             )
@@ -587,7 +587,7 @@ object CardSearchHelper {
                         results.add(
                             SearchMatchResult(
                                 card = card,
-                                matchReason = "✨ Похоже на «${card.title}»",
+                                matchReason = "Похоже на «${card.title}»",
                                 isAiMatch = true,
                                 score = score
                             )

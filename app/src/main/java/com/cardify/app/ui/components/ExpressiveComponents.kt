@@ -454,7 +454,7 @@ fun CompactCardifyCardItem(
                             fontWeight = FontWeight.Medium,
                             fontSize = 12.sp
                         ),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.tertiary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

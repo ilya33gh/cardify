@@ -10,14 +10,14 @@
     <string name="ai_search_empty_hint">Умный поиск понимает категории, разговорные названия («Пятерка», «Перек», «КБ») и товары («продукты», «лекарства», «одежда»)</string>
     <string name="ai_search_find_with_ai">Найти с помощью ИИ</string>
     <string name="ai_search_active_badge">ИИ поиск активен</string>
-    <string name="ai_search_chip_groceries">🛒 Продукты</string>
-    <string name="ai_search_chip_pharmacy">💊 Аптеки</string>
-    <string name="ai_search_chip_cafe">☕ Кафе и еда</string>
-    <string name="ai_search_chip_clothes">👗 Одежда</string>
-    <string name="ai_search_chip_cosmetics">💄 Косметика</string>
-    <string name="ai_search_chip_gas">⛽ Заправки</string>
-    <string name="ai_search_chip_home">🛠️ Ремонт</string>
-    <string name="ai_search_chip_tech">📱 Техника</string>
+    <string name="ai_search_chip_groceries">Продукты</string>
+    <string name="ai_search_chip_pharmacy">Аптеки</string>
+    <string name="ai_search_chip_cafe">Кафе и еда</string>
+    <string name="ai_search_chip_clothes">Одежда</string>
+    <string name="ai_search_chip_cosmetics">Косметика</string>
+    <string name="ai_search_chip_gas">Заправки</string>
+    <string name="ai_search_chip_home">Ремонт</string>
+    <string name="ai_search_chip_tech">Техника</string>
     <string name="all_categories">Все</string>
     <string name="all_cards_tab">Карты</string>
     <string name="favorites_tab">Избранное</string>
@@ -199,9 +199,9 @@
 
     <!-- AI Features -->
     <string name="ai_section_title">Нейросети</string>
-    <string name="ai_section_subtitle">Умное автозаполнение карт с помощью искусственного интеллекта</string>
-    <string name="ai_enable_title">ИИ-Автозаполнение</string>
-    <string name="ai_enable_subtitle">Определение магазина, цвета и категории по фото</string>
+    <string name="ai_section_subtitle">Умная работа с картами и поиск с помощью искусственного интеллекта</string>
+    <string name="ai_enable_title">AI integration</string>
+    <string name="ai_enable_subtitle">Распознавание карт и умный поиск по категориям и брендам</string>
     <string name="ai_provider_title">Провайдер нейросети</string>
     <string name="ai_api_key_title">API-ключ</string>
     <string name="ai_api_key_hint">Вставьте ключ Google Gemini</string>
