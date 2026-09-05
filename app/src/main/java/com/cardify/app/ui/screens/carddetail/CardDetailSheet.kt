@@ -214,7 +214,7 @@ fun CardDetailSheet(
             ) {
                 // Left Pill Container: Action icons (Copy, Share, Edit) with fixed compact spacing
                 Surface(
-                    modifier = Modifier.height(54.dp),
+                    modifier = Modifier.height(64.dp),
                     shape = PillShape,
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -223,9 +223,9 @@ fun CardDetailSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         // Copy Action
                         IconButton(
@@ -236,13 +236,13 @@ fun CardDetailSheet(
                                 clipboard.setPrimaryClip(clip)
                                 Toast.makeText(context, copiedToastText, Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.size(46.dp)
+                            modifier = Modifier.size(52.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ContentCopy,
                                 contentDescription = stringResource(R.string.copy_action),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
 
@@ -258,13 +258,13 @@ fun CardDetailSheet(
                                 }
                                 context.startActivity(Intent.createChooser(sendIntent, shareTitleText))
                             },
-                            modifier = Modifier.size(46.dp)
+                            modifier = Modifier.size(52.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,
                                 contentDescription = stringResource(R.string.share_action),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
 
@@ -274,19 +274,19 @@ fun CardDetailSheet(
                                 hapticHelper.performClick()
                                 onEditCard(card.id)
                             },
-                            modifier = Modifier.size(46.dp)
+                            modifier = Modifier.size(52.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
                                 contentDescription = stringResource(R.string.edit_action),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
                 // Right Dedicated Delete Button
                 Surface(
@@ -294,8 +294,8 @@ fun CardDetailSheet(
                         hapticHelper.performClick()
                         showDeleteConfirm = true
                     },
-                    modifier = Modifier.size(54.dp),
-                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.size(64.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     tonalElevation = 2.dp
@@ -308,7 +308,7 @@ fun CardDetailSheet(
                             imageVector = Icons.Rounded.Delete,
                             contentDescription = stringResource(R.string.delete_action),
                             tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
