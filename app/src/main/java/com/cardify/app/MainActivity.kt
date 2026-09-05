@@ -20,6 +20,7 @@ import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation.compose.rememberNavController
+import com.cardify.app.data.local.LocaleHelper
 import com.cardify.app.data.local.SecurityHelper
 import com.cardify.app.data.local.ThemeHelper
 import com.cardify.app.ui.navigation.CardifyNavHost
@@ -195,6 +196,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        LocaleHelper.updateFromSystem(this)
         if (SecurityHelper.isBiometricEnabled.value && lastPauseTimestamp > 0L) {
             val elapsedSeconds = (System.currentTimeMillis() - lastPauseTimestamp) / 1000L
             val timeoutSeconds = SecurityHelper.lockTimeoutSeconds.value

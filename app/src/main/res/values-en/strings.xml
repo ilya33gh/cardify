@@ -70,9 +70,13 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_oled">OLED</string>
     <string name="language_section_title">App Language</string>
+    <string name="language_dialog_title">Select Language</string>
     <string name="language_system">System</string>
+    <string name="language_system_subtitle">Follow system language</string>
     <string name="language_ru">Русский</string>
     <string name="language_en">English</string>
+    <string name="language_system_settings_action">System Settings</string>
+    <string name="language_system_settings_subtitle">Change language in phone system settings</string>
     <string name="backup_section_title">Backup &amp; Restore</string>
     <string name="export_json_title">Export</string>
     <string name="export_json_subtitle">Export all cards (JSON or link)</string>

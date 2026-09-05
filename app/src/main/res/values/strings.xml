@@ -70,9 +70,13 @@
     <string name="theme_dark">Тёмная</string>
     <string name="theme_oled">OLED</string>
     <string name="language_section_title">Язык приложения</string>
+    <string name="language_dialog_title">Выбор языка</string>
     <string name="language_system">Системный</string>
+    <string name="language_system_subtitle">Использовать язык системы</string>
     <string name="language_ru">Русский</string>
     <string name="language_en">English</string>
+    <string name="language_system_settings_action">Настройки системы</string>
+    <string name="language_system_settings_subtitle">Изменить язык в системных настройках телефона</string>
     <string name="backup_section_title">Резервное копирование</string>
     <string name="export_json_title">Экспорт</string>
     <string name="export_json_subtitle">Экспорт всех карт (JSON или ссылка)</string>
