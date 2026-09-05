@@ -190,7 +190,6 @@ internal fun CategoriesSettingsSubpage(
                     // Auto-scroll loop while dragging category near screen boundaries
                     LaunchedEffect(draggingCategoryId, autoScrollSpeed) {
                         if (draggingCategoryId != null && autoScrollSpeed != 0f) {
-                            val maxOvershootPx = with(density) { 20.dp.toPx() }
                             while (isActive) {
                                 var cur = localCategories.indexOfFirst { it.id == draggingCategoryId }
                                 if (cur != -1) {
@@ -225,8 +224,8 @@ internal fun CategoriesSettingsSubpage(
                                         hapticHelper.performTick()
                                     }
 
-                                    val minAllowed = -cur * effectiveSlotHeight - maxOvershootPx
-                                    val maxAllowed = ((localCategories.size - 1) - cur) * effectiveSlotHeight + maxOvershootPx
+                                    val minAllowed = -cur * effectiveSlotHeight
+                                    val maxAllowed = ((localCategories.size - 1) - cur) * effectiveSlotHeight
                                     dragOffsetY = dragOffsetY.coerceIn(minAllowed, maxAllowed)
                                 }
                                 delay(16)
@@ -264,18 +263,10 @@ internal fun CategoriesSettingsSubpage(
                                     onDrag = { deltaY, pointerWindowY ->
                                         var cur = localCategories.indexOfFirst { it.id == draggingCategoryId }
                                         if (cur != -1) {
-                                            val maxOvershootPx = with(density) { 20.dp.toPx() }
+                                            val minAllowed = -cur * effectiveSlotHeight
+                                            val maxAllowed = ((localCategories.size - 1) - cur) * effectiveSlotHeight
 
-                                            // Apply resistance if dragging past the top/bottom boundary
-                                            val isAtTopLimit = (cur == 0 && dragOffsetY <= 0f)
-                                            val isAtBottomLimit = (cur == localCategories.size - 1 && dragOffsetY >= 0f)
-                                            val effectiveDeltaY = when {
-                                                isAtTopLimit && deltaY < 0f -> deltaY * 0.15f
-                                                isAtBottomLimit && deltaY > 0f -> deltaY * 0.15f
-                                                else -> deltaY
-                                            }
-
-                                            dragOffsetY += effectiveDeltaY
+                                            dragOffsetY = (dragOffsetY + deltaY).coerceIn(minAllowed, maxAllowed)
 
                                             val swapThreshold = effectiveSlotHeight * 0.65f
                                             while (cur < localCategories.size - 1 && dragOffsetY > swapThreshold) {
@@ -297,9 +288,9 @@ internal fun CategoriesSettingsSubpage(
                                                 hapticHelper.performTick()
                                             }
 
-                                            val minAllowed = -cur * effectiveSlotHeight - maxOvershootPx
-                                            val maxAllowed = ((localCategories.size - 1) - cur) * effectiveSlotHeight + maxOvershootPx
-                                            dragOffsetY = dragOffsetY.coerceIn(minAllowed, maxAllowed)
+                                            val updatedMin = -cur * effectiveSlotHeight
+                                            val updatedMax = ((localCategories.size - 1) - cur) * effectiveSlotHeight
+                                            dragOffsetY = dragOffsetY.coerceIn(updatedMin, updatedMax)
 
                                             autoScrollSpeed = when {
                                                 cur > 0 && pointerWindowY > 0f && pointerWindowY < topScrollThreshold -> {
