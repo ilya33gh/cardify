@@ -146,26 +146,42 @@ object AiSettingsHelper {
     /**
      * Checks if a Gemini model supports photo / vision input.
      * All modern Gemini 1.5, 2.0, 2.5, 3.x models that support generateContent are natively multimodal (vision).
-     * We filter out legacy text-only models and utility/embedding/imagen models.
+     * We filter out legacy text-only models, utility/embedding models, and image generation/editing toys (e.g. Nano Banana).
      */
-    fun isVisionSupportedGeminiModel(id: String, methods: List<String>): Boolean {
+    fun isVisionSupportedGeminiModel(id: String, methods: List<String>, displayName: String = ""): Boolean {
+        val cleanId = id.trim()
+        if (cleanId.isBlank()) return false
         if (!methods.contains("generateContent")) return false
-        val lower = id.lowercase()
-        if (!lower.startsWith("gemini")) return false
-        if (lower == "gemini-pro" || lower.startsWith("gemini-1.0")) return false
 
+        val idLower = cleanId.lowercase()
+        if (!idLower.startsWith("gemini")) return false
+        if (idLower == "gemini-pro" || idLower.startsWith("gemini-1.0")) return false
+
+        val combinedLower = (idLower + " " + displayName.trim()).lowercase()
+
+        // Exclude image generation/editing models, embeddings, audio, and experimental non-vision toys
         val excludedKeywords = listOf(
-            "embedding",
+            "banana",
+            "nana",
+            "image",
             "imagen",
+            "nano",
+            "embedding",
             "aqa",
             "learnlm",
             "robotics",
             "computer-use",
             "tts",
             "speech",
-            "audio"
+            "audio",
+            "custom",
+            "tuning"
         )
-        if (excludedKeywords.any { lower.contains(it) }) return false
+        if (excludedKeywords.any { combinedLower.contains(it) }) return false
+
+        // Must belong to the standard Gemini Flash or Pro multimodal family
+        if (!idLower.contains("flash") && !idLower.contains("pro")) return false
+
         return true
     }
 
@@ -199,9 +215,17 @@ object AiSettingsHelper {
 
         for (i in 0 until modelsArray.length()) {
             val obj = modelsArray.optJSONObject(i) ?: continue
-            val rawName = obj.optString("name", "")
-            val id = rawName.removePrefix("models/")
+            val rawName = obj.optString("name", "").trim()
+            val id = rawName.removePrefix("models/").trim()
             if (id.isBlank()) continue
+
+            val rawDisplayName = obj.optString("displayName", "").trim()
+            val displayName = if (rawDisplayName.isNotBlank()) {
+                rawDisplayName
+            } else {
+                getModelDisplayName(id).trim()
+            }
+            if (displayName.isBlank()) continue
 
             val methodsJson = obj.optJSONArray("supportedGenerationMethods")
             val methods = mutableListOf<String>()
@@ -211,13 +235,7 @@ object AiSettingsHelper {
                 }
             }
 
-            if (isVisionSupportedGeminiModel(id, methods)) {
-                val rawDisplayName = obj.optString("displayName", "").trim()
-                val displayName = if (rawDisplayName.isNotBlank()) {
-                    rawDisplayName
-                } else {
-                    getModelDisplayName(id)
-                }
+            if (isVisionSupportedGeminiModel(id, methods, displayName)) {
                 val isRec = isRecommendedModel(id)
                 rawList.add(AiModelInfo(id = id, displayName = displayName, isRecommended = isRec))
                 if (!id.matches(Regex(".+-\\d{3}$"))) {
@@ -246,11 +264,14 @@ object AiSettingsHelper {
             filtered
         }
 
-        return finalList.distinctBy { it.id }.sortedWith(
-            compareByDescending<AiModelInfo> { it.isRecommended }
-                .thenByDescending { getModelPriority(it.id) }
-                .thenBy { it.displayName }
-        )
+        return finalList
+            .filter { it.id.isNotBlank() && it.displayName.isNotBlank() }
+            .distinctBy { it.id }
+            .sortedWith(
+                compareByDescending<AiModelInfo> { it.isRecommended }
+                    .thenByDescending { getModelPriority(it.id) }
+                    .thenBy { it.displayName }
+            )
     }
 
     private fun saveCachedModels(context: Context?, models: List<AiModelInfo>) {
@@ -258,6 +279,7 @@ object AiSettingsHelper {
         try {
             val array = JSONArray()
             for (m in models) {
+                if (m.id.isBlank() || m.displayName.isBlank()) continue
                 val obj = JSONObject().apply {
                     put("id", m.id)
                     put("displayName", m.displayName)
@@ -278,9 +300,15 @@ object AiSettingsHelper {
             val list = mutableListOf<AiModelInfo>()
             for (i in 0 until array.length()) {
                 val obj = array.getJSONObject(i)
-                val id = obj.getString("id")
-                val displayName = obj.getString("displayName")
+                val id = obj.optString("id", "").trim()
+                val displayName = obj.optString("displayName", "").trim()
                 val isRecommended = obj.optBoolean("isRecommended", false)
+                if (id.isBlank() || displayName.isBlank()) continue
+
+                val lower = (id + " " + displayName).lowercase()
+                if (lower.contains("banana") || lower.contains("nana") || lower.contains("image") || lower.contains("nano")) continue
+                if (!id.lowercase().contains("flash") && !id.lowercase().contains("pro")) continue
+
                 list.add(AiModelInfo(id = id, displayName = displayName, isRecommended = isRecommended))
             }
             if (list.isNotEmpty()) return list

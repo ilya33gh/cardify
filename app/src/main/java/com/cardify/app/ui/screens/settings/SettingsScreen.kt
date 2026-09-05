@@ -23,6 +23,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -2836,6 +2837,8 @@ private fun AiModelBottomSheet(
     val hapticHelper = rememberHapticHelper()
     val isDark = isSystemInDarkTheme()
     val isOled = MaterialTheme.colorScheme.surface == Color.Black
+    val configuration = LocalConfiguration.current
+    val screenHeight = configuration.screenHeightDp.dp
 
     val bottomSheetContainerColor = when {
         isOled -> Color.Black
@@ -2849,9 +2852,21 @@ private fun AiModelBottomSheet(
         }
     }
 
+    // Defensive UI filtering to ensure no empty rows, Nana Banana, or non-vision models appear
+    val validModels = remember(models) {
+        models.filter { model ->
+            val id = model.id.trim()
+            val name = model.displayName.trim()
+            if (id.isBlank() || name.isBlank()) return@filter false
+            val lower = (id + " " + name).lowercase()
+            if (lower.contains("banana") || lower.contains("nana") || lower.contains("image") || lower.contains("nano")) return@filter false
+            lower.contains("flash") || lower.contains("pro")
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
         shape = BottomSheetTopShape,
         containerColor = bottomSheetContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -2866,8 +2881,11 @@ private fun AiModelBottomSheet(
                 .fillMaxWidth()
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = 620.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .heightIn(min = screenHeight * 0.52f)
                 .padding(horizontal = 20.dp)
-                .padding(top = 4.dp, bottom = 32.dp)
+                .padding(top = 4.dp, bottom = 24.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -2910,10 +2928,11 @@ private fun AiModelBottomSheet(
                 }
             }
 
-            if (models.isEmpty()) {
+            if (validModels.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .weight(1f, fill = false)
                         .padding(vertical = 32.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -2924,13 +2943,16 @@ private fun AiModelBottomSheet(
                     )
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    models.forEachIndexed { index, item ->
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    itemsIndexed(validModels, key = { _, item -> item.id }) { index, item ->
                         val isSelected = currentModel == item.id
                         val shape = when {
-                            models.size == 1 -> RoundedCornerShape(24.dp)
+                            validModels.size == 1 -> RoundedCornerShape(24.dp)
                             index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-                            index == models.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+                            index == validModels.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
                             else -> RoundedCornerShape(6.dp)
                         }
 
@@ -2942,12 +2964,15 @@ private fun AiModelBottomSheet(
                             shape = shape,
                             color = MaterialTheme.colorScheme.surfaceContainerHighest,
                             contentColor = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 54.dp)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                                    .heightIn(min = 54.dp)
+                                    .padding(horizontal = 18.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
@@ -2958,8 +2983,9 @@ private fun AiModelBottomSheet(
                                         text = item.displayName,
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontFamily = OnestFamily,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                            fontSize = 16.sp
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 16.sp,
+                                            lineHeight = 22.sp
                                         ),
                                         color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -2983,13 +3009,20 @@ private fun AiModelBottomSheet(
                                         }
                                     }
                                 }
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
+
+                                // Fixed 24dp slot so selection never alters row dimensions
+                                Box(
+                                    modifier = Modifier.size(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
