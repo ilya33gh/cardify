@@ -89,7 +89,7 @@ fun CardDetailSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = BottomSheetTopShape,
         containerColor = bottomSheetContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -99,23 +99,25 @@ fun CardDetailSheet(
             )
         }
     ) {
+        val maxSheetHeight = if (hasExtraContent) screenHeight * 0.88f else screenHeight * 0.72f
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 620.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .heightIn(min = screenHeight * 0.52f),
+                .heightIn(max = maxSheetHeight),
             contentAlignment = Alignment.TopCenter
         ) {
             // Scrollable Content Column
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .wrapContentWidth(Alignment.CenterHorizontally)
-                    .widthIn(max = 620.dp)
+                    .verticalScroll(scrollState)
                     .padding(horizontal = windowSizeInfo.horizontalPadding)
-                    .padding(top = 4.dp, bottom = 104.dp)
-                    .verticalScroll(scrollState),
+                    .padding(top = 4.dp, bottom = 96.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Category Capsule Header (if present)

@@ -24,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -530,12 +532,49 @@ private fun CardFormInputs(
         }
     }
 
+    var expiryTextFieldValue by remember {
+        mutableStateOf(TextFieldValue(uiState.expiryDate, TextRange(uiState.expiryDate.length)))
+    }
+
+    LaunchedEffect(uiState.expiryDate) {
+        if (uiState.expiryDate != expiryTextFieldValue.text) {
+            expiryTextFieldValue = TextFieldValue(
+                text = uiState.expiryDate,
+                selection = TextRange(uiState.expiryDate.length)
+            )
+        }
+    }
+
     // Expiry Date Field (Auto-dots insertion, manual typing + modern M3 DatePicker button, no leading icon)
     OutlinedTextField(
-        value = uiState.expiryDate,
-        onValueChange = { newText ->
-            val formatted = formatExpiryDateWithDots(newText, uiState.expiryDate)
-            viewModel.onExpiryDateChanged(formatted)
+        value = expiryTextFieldValue,
+        onValueChange = { newTfv ->
+            val oldText = expiryTextFieldValue.text
+            val newText = newTfv.text
+
+            if (newText.length < oldText.length) {
+                val updatedText = if (oldText.endsWith(".") && newText == oldText.dropLast(1)) {
+                    newText.dropLast(1)
+                } else {
+                    newText
+                }
+                val nextTfv = TextFieldValue(updatedText, TextRange(updatedText.length))
+                expiryTextFieldValue = nextTfv
+                viewModel.onExpiryDateChanged(updatedText)
+            } else {
+                val digits = newText.filter { it.isDigit() }.take(8)
+                val formatted = buildString {
+                    for (i in digits.indices) {
+                        append(digits[i])
+                        if (i == 1 || i == 3) {
+                            append('.')
+                        }
+                    }
+                }
+                val nextTfv = TextFieldValue(formatted, TextRange(formatted.length))
+                expiryTextFieldValue = nextTfv
+                viewModel.onExpiryDateChanged(formatted)
+            }
         },
         label = { Text(stringResource(R.string.card_expiry_label)) },
         placeholder = {
@@ -651,18 +690,3 @@ private fun CardFormInputs(
     )
 }
 
-private fun formatExpiryDateWithDots(newText: String, oldText: String): String {
-    if (newText.length < oldText.length) {
-        return if (oldText.endsWith(".") && newText == oldText.dropLast(1)) {
-            newText.dropLast(1)
-        } else {
-            newText
-        }
-    }
-    val digits = newText.filter { it.isDigit() }.take(8)
-    return when {
-        digits.length <= 2 -> digits + if (digits.length == 2 && newText.length > oldText.length) "." else ""
-        digits.length <= 4 -> "${digits.take(2)}.${digits.substring(2)}" + if (digits.length == 4 && newText.length > oldText.length) "." else ""
-        else -> "${digits.take(2)}.${digits.substring(2, 4)}.${digits.substring(4)}"
-    }
-}
