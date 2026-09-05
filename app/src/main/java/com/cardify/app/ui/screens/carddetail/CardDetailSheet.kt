@@ -117,212 +117,214 @@ fun CardDetailSheet(
                         Modifier.wrapContentHeight()
                     }
                 )
-                .verticalScroll(scrollState)
                 .padding(horizontal = windowSizeInfo.horizontalPadding)
-                .padding(top = 4.dp, bottom = 28.dp),
+                .padding(top = 4.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-                // Category Capsule Header (if present)
-                if (!card.categoryName.isNullOrBlank()) {
-                    val localizedRes = getLocalizedCategoryRes(card.categoryName)
-                    val displayCatName = if (localizedRes != null) stringResource(localizedRes) else card.categoryName
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .zIndex(0f),
-                        horizontalArrangement = Arrangement.Start,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = PillShape,
-                            color = baseCardColor,
-                            contentColor = cardContentColor
-                        ) {
-                            Text(
-                                text = displayCatName,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = OnestFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cardContentColor
-                                ),
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-
-                // Merchant / Card Title (Left) + Favorite Squircle Button (Right) in One Row
+            // Category Capsule Header (if present)
+            if (!card.categoryName.isNullOrBlank()) {
+                val localizedRes = getLocalizedCategoryRes(card.categoryName)
+                val displayCatName = if (localizedRes != null) stringResource(localizedRes) else card.categoryName
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .zIndex(0f),
+                    horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = card.title,
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontFamily = GoogleSansFlexCardTitle,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 26.sp,
-                            lineHeight = 30.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    Spacer(modifier = Modifier.width(14.dp))
-
-                    AnimatedFavoriteIconButton(
-                        isFavorite = card.isFavorite,
-                        onToggle = onToggleFavorite
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // Barcode Display Surface (Holds barcode image & formatted number inside) - Tapping opens Fullscreen POS Mode
-                BarcodeDisplay(
-                    value = card.barcodeValue,
-                    format = card.barcodeFormat,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        hapticHelper.performClick()
-                        showFullScreenBarcode = true
+                    Surface(
+                        shape = PillShape,
+                        color = baseCardColor,
+                        contentColor = cardContentColor
+                    ) {
+                        Text(
+                            text = displayCatName,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = OnestFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = cardContentColor
+                            ),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            // Merchant / Card Title (Left) + Favorite Squircle Button (Right) in One Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = card.title,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = GoogleSansFlexCardTitle,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 22.sp,
+                        lineHeight = 26.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-                // Brightness Control Slider
-                ExpressiveBrightnessSlider(modifier = Modifier.fillMaxWidth())
+                AnimatedFavoriteIconButton(
+                    isFavorite = card.isFavorite,
+                    onToggle = onToggleFavorite
+                )
+            }
 
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-                // Action Toolbar (Copy, Share, Edit, Delete) placed in-place between brightness and additional blocks
-                val copiedToastText = stringResource(R.string.copied_toast)
-                val shareTitleText = stringResource(R.string.share_title)
+            // Barcode Display Surface (Holds barcode image & formatted number inside) - Tapping opens Fullscreen POS Mode
+            BarcodeDisplay(
+                value = card.barcodeValue,
+                format = card.barcodeFormat,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    hapticHelper.performClick()
+                    showFullScreenBarcode = true
+                }
+            )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Brightness Control Slider - ALWAYS VISIBLE
+            ExpressiveBrightnessSlider(modifier = Modifier.fillMaxWidth())
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Action Toolbar (Copy, Share, Edit, Delete) - ALWAYS VISIBLE
+            val copiedToastText = stringResource(R.string.copied_toast)
+            val shareTitleText = stringResource(R.string.share_title)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Left Pill Container: Action icons (Copy, Share, Edit) with fixed compact spacing
+                Surface(
+                    modifier = Modifier.height(54.dp),
+                    shape = PillShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    tonalElevation = 2.dp
                 ) {
-                    // Left Pill Container: Action icons (Copy, Share, Edit) with fixed compact spacing
-                    Surface(
-                        modifier = Modifier.height(60.dp),
-                        shape = PillShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        tonalElevation = 2.dp
+                    Row(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            // Copy Action
-                            IconButton(
-                                onClick = {
-                                    hapticHelper.performClick()
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = ClipData.newPlainText("Cardify Code", card.barcodeValue)
-                                    clipboard.setPrimaryClip(clip)
-                                    Toast.makeText(context, copiedToastText, Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ContentCopy,
-                                    contentDescription = stringResource(R.string.copy_action),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            // Share Action
-                            IconButton(
-                                onClick = {
-                                    hapticHelper.performClick()
-                                    val deepLink = com.cardify.app.domain.util.CardDeepLinkHelper.createDeepLink(card)
-                                    val sendIntent = Intent().apply {
-                                        action = Intent.ACTION_SEND
-                                        putExtra(Intent.EXTRA_TEXT, deepLink)
-                                        type = "text/plain"
-                                    }
-                                    context.startActivity(Intent.createChooser(sendIntent, shareTitleText))
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Share,
-                                    contentDescription = stringResource(R.string.share_action),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            // Edit Action
-                            IconButton(
-                                onClick = {
-                                    hapticHelper.performClick()
-                                    onEditCard(card.id)
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
-                                    contentDescription = stringResource(R.string.edit_action),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    // Right Dedicated Delete Button
-                    Surface(
-                        onClick = {
-                            hapticHelper.performClick()
-                            showDeleteConfirm = true
-                        },
-                        modifier = Modifier.size(60.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        tonalElevation = 2.dp
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
+                        // Copy Action
+                        IconButton(
+                            onClick = {
+                                hapticHelper.performClick()
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val clip = ClipData.newPlainText("Cardify Code", card.barcodeValue)
+                                clipboard.setPrimaryClip(clip)
+                                Toast.makeText(context, copiedToastText, Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.size(46.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Delete,
-                                contentDescription = stringResource(R.string.delete_action),
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(24.dp)
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = stringResource(R.string.copy_action),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        // Share Action
+                        IconButton(
+                            onClick = {
+                                hapticHelper.performClick()
+                                val deepLink = com.cardify.app.domain.util.CardDeepLinkHelper.createDeepLink(card)
+                                val sendIntent = Intent().apply {
+                                    action = Intent.ACTION_SEND
+                                    putExtra(Intent.EXTRA_TEXT, deepLink)
+                                    type = "text/plain"
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, shareTitleText))
+                            },
+                            modifier = Modifier.size(46.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = stringResource(R.string.share_action),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        // Edit Action
+                        IconButton(
+                            onClick = {
+                                hapticHelper.performClick()
+                                onEditCard(card.id)
+                            },
+                            modifier = Modifier.size(46.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.edit_action),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
                 }
 
-                // Notes & Additional Details (Settings-style individual plashkas)
-                if (hasExtraContent) {
-                    Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                // Right Dedicated Delete Button
+                Surface(
+                    onClick = {
+                        hapticHelper.performClick()
+                        showDeleteConfirm = true
+                    },
+                    modifier = Modifier.size(54.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    tonalElevation = 2.dp
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Delete,
+                            contentDescription = stringResource(R.string.delete_action),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            // Notes & Additional Details - Scrollable independently below the pinned toolbar
+            if (hasExtraContent) {
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(scrollState),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
 
                         // 1. Notes Plashka (hidden by default in peek, revealed upon expansion)
                         if (card.notes.isNotBlank()) {

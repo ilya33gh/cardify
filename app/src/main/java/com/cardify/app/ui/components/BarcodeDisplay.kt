@@ -83,19 +83,19 @@ fun BarcodeDisplay(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 if (isLoading) {
                     Box(
                         modifier = Modifier
-                            .height(if (format.is2D) 200.dp else 105.dp)
+                            .height(if (format.is2D) 150.dp else 85.dp)
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
                         ExpressiveMorphLoadingIndicator(
-                            size = 44.dp
+                            size = 40.dp
                         )
                     }
                 } else if (bitmap != null) {
@@ -103,14 +103,14 @@ fun BarcodeDisplay(
                         bitmap = bitmap!!.asImageBitmap(),
                         contentDescription = "Barcode $value",
                         modifier = Modifier
-                            .fillMaxWidth(if (format.is2D) 0.78f else 1f)
-                            .height(if (format.is2D) 200.dp else 105.dp),
+                            .fillMaxWidth(if (format.is2D) 0.72f else 1f)
+                            .height(if (format.is2D) 150.dp else 85.dp),
                         contentScale = if (format.is2D) ContentScale.Fit else ContentScale.FillBounds
                     )
                 } else {
                     Box(
                         modifier = Modifier
-                            .height(if (format.is2D) 200.dp else 105.dp)
+                            .height(if (format.is2D) 150.dp else 85.dp)
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
@@ -123,14 +123,14 @@ fun BarcodeDisplay(
                 }
 
                 if (showValueText && value.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = formatCardNumber(value, format),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = CardNumberFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 17.sp,
-                            letterSpacing = 1.2.sp
+                            fontSize = 16.sp,
+                            letterSpacing = 1.1.sp
                         ),
                         color = Color.Black
                     )
