@@ -87,6 +87,20 @@ fun CardDetailSheet(
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val scrollState = rememberScrollState()
 
+    val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    val initialSheetHeight = remember(card.barcodeFormat, card.categoryName, screenHeight, navBarsBottom) {
+        val is2D = card.barcodeFormat.is2D
+        val hasCat = !card.categoryName.isNullOrBlank()
+        val baseDp = when {
+            is2D && hasCat -> 530.dp
+            is2D -> 485.dp
+            hasCat -> 460.dp
+            else -> 415.dp
+        }
+        minOf(baseDp + navBarsBottom, screenHeight * 0.65f)
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -99,7 +113,6 @@ fun CardDetailSheet(
             )
         }
     ) {
-        val maxSheetHeight = if (hasExtraContent) screenHeight * 0.88f else screenHeight * 0.72f
 
         Box(
             modifier = Modifier
@@ -108,7 +121,13 @@ fun CardDetailSheet(
                 .widthIn(max = 620.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .heightIn(max = maxSheetHeight),
+                .then(
+                    if (hasExtraContent) {
+                        Modifier.height(initialSheetHeight)
+                    } else {
+                        Modifier.wrapContentHeight()
+                    }
+                ),
             contentAlignment = Alignment.TopCenter
         ) {
             // Scrollable Content Column
