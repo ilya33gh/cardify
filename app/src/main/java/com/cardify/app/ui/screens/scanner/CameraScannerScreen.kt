@@ -487,9 +487,9 @@ private fun TelegramBarcodeViewfinder(
             val rawBounds = CardBounds(normLeft, normTop, normWidth, normHeight)
             val screenBounds = rawBounds.toScreenBounds(screenWPx, screenHPx, rotW, rotH)
 
-            // Add Telegram-style comfortable padding around the barcode
-            val padPx = with(density) { 24.dp.toPx() }
-            val minSizePx = with(density) { 90.dp.toPx() }
+            // Minimalist padding around the barcode
+            val padPx = with(density) { 12.dp.toPx() }
+            val minSizePx = with(density) { 60.dp.toPx() }
             val codeW = (screenWPx * screenBounds.width + padPx * 2).coerceIn(minSizePx, screenWPx * 0.95f)
             val codeH = (screenHPx * screenBounds.height + padPx * 2).coerceIn(minSizePx * 0.45f, screenHPx * 0.85f)
 
@@ -533,41 +533,17 @@ private fun TelegramBarcodeViewfinder(
         val frameWidthDp = with(density) { animWidth.toDp() }
         val frameHeightDp = with(density) { animHeight.toDp() }
 
-        // Telegram-style Highlight Reticle
+        // Minimalist Highlight Reticle - Simple white rounded rectangle
         Box(
             modifier = Modifier
                 .offset(x = frameLeftDp, y = frameTopDp)
                 .size(width = frameWidthDp, height = frameHeightDp)
-        ) {
-            val borderColor = if (isDetected) primaryColor else Color.White.copy(alpha = 0.75f)
-            val borderWidth = if (isDetected) 3.dp else 2.dp
-            val cornerRadius = if (isDetected) 18.dp else 24.dp
-
-            // Ambient glow when barcode is detected
-            if (isDetected) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .shadow(
-                            elevation = 16.dp,
-                            shape = RoundedCornerShape(cornerRadius),
-                            spotColor = primaryColor,
-                            ambientColor = primaryColor
-                        )
+                .border(
+                    width = 2.dp,
+                    color = Color.White,
+                    shape = RoundedCornerShape(if (isDetected) 10.dp else 16.dp)
                 )
-            }
-
-            // Main Border
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .border(
-                        width = borderWidth,
-                        color = borderColor,
-                        shape = RoundedCornerShape(cornerRadius)
-                    )
-            )
-
+        ) {
             // Scanning Laser Line (only when actively searching)
             if (!isDetected) {
                 val laserY = frameHeightDp * laserProgress
@@ -575,28 +551,21 @@ private fun TelegramBarcodeViewfinder(
                     modifier = Modifier
                         .fillMaxWidth()
                         .offset(y = laserY)
-                        .height(3.dp)
-                        .padding(horizontal = 12.dp)
+                        .height(2.dp)
+                        .padding(horizontal = 16.dp)
                         .background(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    primaryColor.copy(alpha = 0.7f),
-                                    primaryColor,
-                                    primaryColor.copy(alpha = 0.7f),
+                                    Color.White.copy(alpha = 0.5f),
+                                    Color.White,
+                                    Color.White.copy(alpha = 0.5f),
                                     Color.Transparent
                                 )
                             )
                         )
                 )
             }
-
-            // Corner accent ticks
-            ReticleCornerTicks(
-                color = borderColor,
-                strokeWidth = if (isDetected) 3.5.dp else 2.5.dp,
-                cornerLength = if (isDetected) 20.dp else 24.dp
-            )
         }
 
         // Status badge / Hint text
@@ -608,43 +577,42 @@ private fun TelegramBarcodeViewfinder(
                 stringResource(R.string.scanner_barcode_detected)
             }
 
-            val badgeTopDp = (frameTopDp + frameHeightDp + 16.dp).coerceIn(
+            val badgeTopDp = (frameTopDp + frameHeightDp + 14.dp).coerceIn(
                 80.dp,
                 screenH - with(density) { 140.dp }
             )
 
             Surface(
                 shape = PillShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                shadowElevation = 8.dp,
+                color = Color.Black.copy(alpha = 0.65f),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .offset(y = badgeTopDp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = labelText,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = OnestFamily
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = OnestFamily,
+                            color = Color.White
                         )
                     )
                 }
             }
         } else {
             // Hint below central frame
-            val hintTopDp = (frameTopDp + frameHeightDp + 20.dp).coerceIn(
+            val hintTopDp = (frameTopDp + frameHeightDp + 18.dp).coerceIn(
                 80.dp,
                 screenH - with(density) { 140.dp }
             )
@@ -666,35 +634,5 @@ private fun TelegramBarcodeViewfinder(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ReticleCornerTicks(
-    color: Color,
-    strokeWidth: Dp,
-    cornerLength: Dp
-) {
-    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-        val strokePx = strokeWidth.toPx()
-        val lengthPx = cornerLength.toPx()
-        val w = size.width
-        val h = size.height
-
-        // Top-left
-        drawLine(color, Offset(0f, 0f), Offset(lengthPx, 0f), strokePx)
-        drawLine(color, Offset(0f, 0f), Offset(0f, lengthPx), strokePx)
-
-        // Top-right
-        drawLine(color, Offset(w, 0f), Offset(w - lengthPx, 0f), strokePx)
-        drawLine(color, Offset(w, 0f), Offset(w, lengthPx), strokePx)
-
-        // Bottom-left
-        drawLine(color, Offset(0f, h), Offset(lengthPx, h), strokePx)
-        drawLine(color, Offset(0f, h), Offset(0f, h - lengthPx), strokePx)
-
-        // Bottom-right
-        drawLine(color, Offset(w, h), Offset(w - lengthPx, h), strokePx)
-        drawLine(color, Offset(w, h), Offset(w, h - lengthPx), strokePx)
     }
 }

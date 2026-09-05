@@ -596,15 +596,6 @@ private fun AiCardViewfinder(
     val hasDetectedCard = cardBounds != null
 
     val infiniteTransition = rememberInfiniteTransition(label = "viewfinder_effects")
-    val pulseGlow by infiniteTransition.animateFloat(
-        initialValue = 0.70f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_glow"
-    )
     val laserProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -723,87 +714,30 @@ private fun AiCardViewfinder(
         val frameWidthDp = with(density) { animWidth.toDp() }
         val frameHeightDp = with(density) { animHeight.toDp() }
 
-        // The Dynamic Hugging Card Frame
+        // The Dynamic Hugging Card Frame - Simple white rounded rectangle
         Box(
             modifier = Modifier
                 .offset(x = frameLeftDp, y = frameTopDp)
                 .size(width = frameWidthDp, height = frameHeightDp)
                 .border(
-                    width = if (hasDetectedCard) 2.5.dp else 2.dp,
-                    color = if (hasDetectedCard) {
-                        primaryColor.copy(alpha = pulseGlow)
-                    } else {
-                        Color.White.copy(alpha = 0.70f)
-                    },
-                    shape = RoundedCornerShape(18.dp)
+                    width = 2.dp,
+                    color = Color.White,
+                    shape = RoundedCornerShape(16.dp)
                 )
-                .clip(RoundedCornerShape(18.dp)),
+                .clip(RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center
         ) {
-            // Corner Bracket Accents
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val cornerLen = 26.dp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.35f)
-                val strokeWidth = 3.5.dp.toPx()
-                val cornerColor = if (hasDetectedCard) primaryColor else Color.White
-                val radius = 18.dp.toPx().coerceAtMost(cornerLen)
-
-                // Top-Left
-                drawPath(
-                    path = Path().apply {
-                        moveTo(0f, cornerLen)
-                        lineTo(0f, radius)
-                        quadraticTo(0f, 0f, radius, 0f)
-                        lineTo(cornerLen, 0f)
-                    },
-                    color = cornerColor,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-                // Top-Right
-                drawPath(
-                    path = Path().apply {
-                        moveTo(size.width - cornerLen, 0f)
-                        lineTo(size.width - radius, 0f)
-                        quadraticTo(size.width, 0f, size.width, radius)
-                        lineTo(size.width, cornerLen)
-                    },
-                    color = cornerColor,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-                // Bottom-Left
-                drawPath(
-                    path = Path().apply {
-                        moveTo(0f, size.height - cornerLen)
-                        lineTo(0f, size.height - radius)
-                        quadraticTo(0f, size.height, radius, size.height)
-                        lineTo(cornerLen, size.height)
-                    },
-                    color = cornerColor,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-                // Bottom-Right
-                drawPath(
-                    path = Path().apply {
-                        moveTo(size.width - cornerLen, size.height)
-                        lineTo(size.width - radius, size.height)
-                        quadraticTo(size.width, size.height, size.width, size.height - radius)
-                        lineTo(size.width, size.height - cornerLen)
-                    },
-                    color = cornerColor,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-            }
-
-            // Laser sweep line (subtle scan effect)
+            // Subtle laser sweep line
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.5.dp)
+                    .height(2.dp)
                     .offset(y = with(density) { (animHeight * laserProgress - animHeight / 2f).toDp() })
                     .background(
                         Brush.horizontalGradient(
                             listOf(
                                 Color.Transparent,
-                                if (hasDetectedCard) primaryColor.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f),
+                                Color.White.copy(alpha = 0.5f),
                                 Color.Transparent
                             )
                         )
