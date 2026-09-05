@@ -19,15 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cardify.app.ui.components.rememberHapticHelper
 
-enum class SettingsSubpage {
-    ROOT,
-    APPEARANCE,
-    SECURITY,
-    CATEGORIES,
-    BACKUP,
-    AI,
-    ABOUT
-}
 
 /**
  * Helper to compute M3 Expressive Connected Grouped Item Shapes (6.dp inner seams)

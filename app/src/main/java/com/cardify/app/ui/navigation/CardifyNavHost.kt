@@ -27,9 +27,18 @@ import com.cardify.app.data.repository.CategoryRepository
 import com.cardify.app.ui.screens.addedit.AddEditCardScreen
 import com.cardify.app.ui.screens.addedit.AddEditCardViewModel
 import com.cardify.app.ui.screens.scanner.CameraScannerScreen
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import com.cardify.app.ui.screens.scanner.CameraScannerViewModel
 import com.cardify.app.ui.screens.aicapture.AiCardCaptureScreen
 import com.cardify.app.ui.screens.aicapture.AiCardCaptureViewModel
+import com.cardify.app.ui.screens.settings.AboutSettingsSubpage
+import com.cardify.app.ui.screens.settings.AiSettingsSubpage
+import com.cardify.app.ui.screens.settings.AppearanceSettingsSubpage
+import com.cardify.app.ui.screens.settings.BackupSettingsSubpage
+import com.cardify.app.ui.screens.settings.CategoriesSettingsSubpage
+import com.cardify.app.ui.screens.settings.SecuritySettingsSubpage
 import com.cardify.app.ui.screens.settings.SettingsScreen
 import com.cardify.app.ui.screens.settings.SettingsViewModel
 import com.cardify.app.ui.screens.wallet.WalletScreen
@@ -45,6 +54,22 @@ fun NavHostController.navigateDebounced(route: String) {
     if (currentTime - lastNavTime > 350) {
         lastNavTime = currentTime
         navigate(route) { launchSingleTop = true }
+    }
+}
+
+@Composable
+private fun SettingsToastHandler(viewModel: SettingsViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val uiState by viewModel.uiState.collectAsState()
+    LaunchedEffect(uiState.message, uiState.messageResId) {
+        val msg = uiState.messageResId?.let { resId ->
+            context.getString(resId, *uiState.messageArgs.toTypedArray())
+        } ?: uiState.message
+
+        msg?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            viewModel.clearMessage()
+        }
     }
 }
 
@@ -76,7 +101,21 @@ fun CardifyNavHost(
     }
     val onNavigateToEditCard = remember(navController) { { cardId: Long -> navController.navigateDebounced(NavRoute.EditCard.createRoute(cardId)) } }
     val onNavigateToSettings = remember(navController) { { navController.navigateDebounced(NavRoute.Settings.route) } }
+    val onNavigateToSettingsAppearance = remember(navController) { { navController.navigateDebounced(NavRoute.SettingsAppearance.route) } }
+    val onNavigateToSettingsSecurity = remember(navController) { { navController.navigateDebounced(NavRoute.SettingsSecurity.route) } }
+    val onNavigateToSettingsCategories = remember(navController) { { navController.navigateDebounced(NavRoute.SettingsCategories.route) } }
+    val onNavigateToSettingsBackup = remember(navController) { { navController.navigateDebounced(NavRoute.SettingsBackup.route) } }
+    val onNavigateToSettingsAi = remember(navController) {
+        if (com.cardify.app.data.local.AiSettingsHelper.isAiSupported) {
+            { navController.navigateDebounced(NavRoute.SettingsAi.route) }
+        } else {
+            {}
+        }
+    }
+    val onNavigateToSettingsAbout = remember(navController) { { navController.navigateDebounced(NavRoute.SettingsAbout.route) } }
     val onPopBack: () -> Unit = remember(navController) { { navController.popBackStack(); Unit } }
+
+    SettingsToastHandler(viewModel = settingsViewModel)
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -290,6 +329,48 @@ fun CardifyNavHost(
                 SettingsScreen(
                     viewModel = settingsViewModel,
                     onNavigateBack = onPopBack,
+                    onNavigateToAppearance = onNavigateToSettingsAppearance,
+                    onNavigateToSecurity = onNavigateToSettingsSecurity,
+                    onNavigateToCategories = onNavigateToSettingsCategories,
+                    onNavigateToBackup = onNavigateToSettingsBackup,
+                    onNavigateToAi = onNavigateToSettingsAi,
+                    onNavigateToAbout = onNavigateToSettingsAbout
+                )
+            }
+
+            composable(NavRoute.SettingsAppearance.route) {
+                val settingsUiState by settingsViewModel.uiState.collectAsState()
+                AppearanceSettingsSubpage(
+                    uiState = settingsUiState,
+                    viewModel = settingsViewModel,
+                    onNavigateBack = onPopBack
+                )
+            }
+
+            composable(NavRoute.SettingsSecurity.route) {
+                val settingsUiState by settingsViewModel.uiState.collectAsState()
+                SecuritySettingsSubpage(
+                    uiState = settingsUiState,
+                    viewModel = settingsViewModel,
+                    onNavigateBack = onPopBack
+                )
+            }
+
+            composable(NavRoute.SettingsCategories.route) {
+                val settingsUiState by settingsViewModel.uiState.collectAsState()
+                CategoriesSettingsSubpage(
+                    uiState = settingsUiState,
+                    viewModel = settingsViewModel,
+                    onNavigateBack = onPopBack
+                )
+            }
+
+            composable(NavRoute.SettingsBackup.route) {
+                val settingsUiState by settingsViewModel.uiState.collectAsState()
+                BackupSettingsSubpage(
+                    uiState = settingsUiState,
+                    viewModel = settingsViewModel,
+                    onNavigateBack = onPopBack,
                     onNavigateToAddCard = { barcodeValue, formatName, title, colorHex, notes, categoryName ->
                         navController.navigate(
                             NavRoute.AddCard.createRoute(
@@ -302,6 +383,27 @@ fun CardifyNavHost(
                             )
                         )
                     }
+                )
+            }
+
+            if (com.cardify.app.data.local.AiSettingsHelper.isAiSupported) {
+                composable(NavRoute.SettingsAi.route) {
+                    val settingsUiState by settingsViewModel.uiState.collectAsState()
+                    val availableAiModels by settingsViewModel.availableAiModels.collectAsState()
+                    val isLoadingAiModels by settingsViewModel.isLoadingAiModels.collectAsState()
+                    AiSettingsSubpage(
+                        uiState = settingsUiState,
+                        viewModel = settingsViewModel,
+                        availableAiModels = availableAiModels,
+                        isLoadingAiModels = isLoadingAiModels,
+                        onNavigateBack = onPopBack
+                    )
+                }
+            }
+
+            composable(NavRoute.SettingsAbout.route) {
+                AboutSettingsSubpage(
+                    onNavigateBack = onPopBack
                 )
             }
         }

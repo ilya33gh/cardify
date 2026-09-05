@@ -1,10 +1,5 @@
 package com.cardify.app.ui.screens.settings
 
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,10 +8,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,108 +24,14 @@ import com.cardify.app.ui.theme.MaterialThemeAdaptive
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateBack: () -> Unit,
-    onNavigateToAddCard: ((barcodeValue: String?, formatName: String?, title: String?, colorHex: String?, notes: String?, categoryName: String?) -> Unit)? = null
+    onNavigateToAppearance: () -> Unit,
+    onNavigateToSecurity: () -> Unit,
+    onNavigateToCategories: () -> Unit,
+    onNavigateToBackup: () -> Unit,
+    onNavigateToAi: () -> Unit,
+    onNavigateToAbout: () -> Unit
 ) {
-    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
-    val availableAiModels by viewModel.availableAiModels.collectAsState()
-    val isLoadingAiModels by viewModel.isLoadingAiModels.collectAsState()
-
-    var currentSubpage by rememberSaveable { mutableStateOf(SettingsSubpage.ROOT) }
-
-    // Intercept system back button to pop subpage back to ROOT first
-    BackHandler(enabled = currentSubpage != SettingsSubpage.ROOT) {
-        currentSubpage = SettingsSubpage.ROOT
-    }
-
-    LaunchedEffect(uiState.message, uiState.messageResId) {
-        val msg = uiState.messageResId?.let { resId ->
-            context.getString(resId, *uiState.messageArgs.toTypedArray())
-        } ?: uiState.message
-
-        msg?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-            viewModel.clearMessage()
-        }
-    }
-
-    AnimatedContent(
-        targetState = currentSubpage,
-        transitionSpec = {
-            if (targetState == SettingsSubpage.ROOT) {
-                (slideInHorizontally(animationSpec = tween(280, easing = FastOutSlowInEasing)) { -it / 3 } + fadeIn(tween(200)))
-                    .togetherWith(slideOutHorizontally(animationSpec = tween(260, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(180)))
-            } else {
-                (slideInHorizontally(animationSpec = tween(300, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(220)))
-                    .togetherWith(slideOutHorizontally(animationSpec = tween(260, easing = FastOutSlowInEasing)) { -it / 3 } + fadeOut(tween(180)))
-            }
-        },
-        label = "settingsSubpageTransition"
-    ) { subpage ->
-        when (subpage) {
-            SettingsSubpage.ROOT -> {
-                SettingsRootScreen(
-                    uiState = uiState,
-                    onNavigateBack = onNavigateBack,
-                    onOpenSubpage = { currentSubpage = it }
-                )
-            }
-            SettingsSubpage.APPEARANCE -> {
-                AppearanceSettingsSubpage(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    onNavigateBack = { currentSubpage = SettingsSubpage.ROOT }
-                )
-            }
-            SettingsSubpage.SECURITY -> {
-                SecuritySettingsSubpage(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    onNavigateBack = { currentSubpage = SettingsSubpage.ROOT }
-                )
-            }
-            SettingsSubpage.CATEGORIES -> {
-                CategoriesSettingsSubpage(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    onNavigateBack = { currentSubpage = SettingsSubpage.ROOT }
-                )
-            }
-            SettingsSubpage.BACKUP -> {
-                BackupSettingsSubpage(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    onNavigateBack = { currentSubpage = SettingsSubpage.ROOT },
-                    onNavigateToAddCard = onNavigateToAddCard
-                )
-            }
-            SettingsSubpage.AI -> {
-                AiSettingsSubpage(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    availableAiModels = availableAiModels,
-                    isLoadingAiModels = isLoadingAiModels,
-                    onNavigateBack = { currentSubpage = SettingsSubpage.ROOT }
-                )
-            }
-            SettingsSubpage.ABOUT -> {
-                AboutSettingsSubpage(
-                    onNavigateBack = { currentSubpage = SettingsSubpage.ROOT }
-                )
-            }
-        }
-    }
-}
-
-/**
- * Root Settings Screen displaying lightweight, high-performance M3 Expressive navigation cards.
- */
-@Composable
-private fun SettingsRootScreen(
-    uiState: SettingsUiState,
-    onNavigateBack: () -> Unit,
-    onOpenSubpage: (SettingsSubpage) -> Unit
-) {
     val windowSizeInfo = MaterialThemeAdaptive
     val lazyListState = rememberLazyListState()
 
@@ -190,7 +89,7 @@ private fun SettingsRootScreen(
                         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         shape = getM3GroupedItemShape(index = 0, totalCount = 2),
-                        onClick = { onOpenSubpage(SettingsSubpage.APPEARANCE) }
+                        onClick = onNavigateToAppearance
                     )
 
                     val securitySubtitle = if (uiState.isBiometricEnabled) {
@@ -206,7 +105,7 @@ private fun SettingsRootScreen(
                         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         shape = getM3GroupedItemShape(index = 1, totalCount = 2),
-                        onClick = { onOpenSubpage(SettingsSubpage.SECURITY) }
+                        onClick = onNavigateToSecurity
                     )
                 }
             }
@@ -224,7 +123,7 @@ private fun SettingsRootScreen(
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         shape = getM3GroupedItemShape(index = 0, totalCount = 2),
-                        onClick = { onOpenSubpage(SettingsSubpage.CATEGORIES) }
+                        onClick = onNavigateToCategories
                     )
 
                     SettingsNavigationCard(
@@ -234,7 +133,7 @@ private fun SettingsRootScreen(
                         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         shape = getM3GroupedItemShape(index = 1, totalCount = 2),
-                        onClick = { onOpenSubpage(SettingsSubpage.BACKUP) }
+                        onClick = onNavigateToBackup
                     )
                 }
             }
@@ -256,7 +155,7 @@ private fun SettingsRootScreen(
                         iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
                         badge = "β",
                         shape = getM3GroupedItemShape(index = 0, totalCount = 1),
-                        onClick = { onOpenSubpage(SettingsSubpage.AI) }
+                        onClick = onNavigateToAi
                     )
                 }
             }
@@ -272,7 +171,7 @@ private fun SettingsRootScreen(
                     iconContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     shape = getM3GroupedItemShape(index = 0, totalCount = 1),
-                    onClick = { onOpenSubpage(SettingsSubpage.ABOUT) }
+                    onClick = onNavigateToAbout
                 )
             }
         }
