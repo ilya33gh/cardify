@@ -28,6 +28,7 @@ import androidx.compose.material3.*
 import com.cardify.app.ui.theme.GoogleSansFlexCardTitle
 import com.cardify.app.ui.theme.CardNumberFontFamily
 import androidx.compose.runtime.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
@@ -36,8 +37,12 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -445,19 +450,27 @@ fun CompactCardifyCardItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (!matchReason.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = matchReason,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = OnestFamily,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp
-                        ),
-                        color = MaterialTheme.colorScheme.tertiary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                AnimatedVisibility(
+                    visible = !matchReason.isNullOrBlank(),
+                    enter = fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing)) +
+                            expandVertically(animationSpec = tween(180, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) +
+                            shrinkVertically(animationSpec = tween(140, easing = FastOutSlowInEasing))
+                ) {
+                    Column {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = matchReason.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = OnestFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp
+                            ),
+                            color = MaterialTheme.colorScheme.tertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
@@ -1670,6 +1683,84 @@ fun M3ExpressiveSpeedDialFab(
                 }
             }
         }
+    }
+}
+
+/**
+ * Material 3 Expressive Wavy Progress Indicator.
+ * Renders an animated traveling sine wave with rounded stroke caps over a subtle track.
+ */
+@Composable
+fun ExpressiveWavyLoadingIndicator(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.tertiary,
+    trackColor: Color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f),
+    wavelength: Dp = 28.dp,
+    amplitude: Dp = 3.5.dp,
+    strokeWidth: Dp = 3.5.dp
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "wavyProgressTransition")
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wavePhase"
+    )
+
+    val wavePath = remember { Path() }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(amplitude * 2 + strokeWidth + 6.dp)
+    ) {
+        val width = size.width
+        val centerY = size.height / 2f
+        val wavelengthPx = wavelength.toPx()
+        val amplitudePx = amplitude.toPx()
+        val strokeWidthPx = strokeWidth.toPx()
+
+        // Subtle base track line
+        drawLine(
+            color = trackColor,
+            start = Offset(0f, centerY),
+            end = Offset(width, centerY),
+            strokeWidth = strokeWidthPx * 0.7f,
+            cap = StrokeCap.Round
+        )
+
+        // Animated traveling sine wave
+        wavePath.reset()
+        val phaseOffsetPx = phase * wavelengthPx
+
+        var x = 0f
+        val stepPx = 3f
+        var first = true
+
+        while (x <= width) {
+            val angle = ((x - phaseOffsetPx) / wavelengthPx) * (2f * Math.PI.toFloat())
+            val y = centerY + kotlin.math.sin(angle.toDouble()).toFloat() * amplitudePx
+            if (first) {
+                wavePath.moveTo(x, y)
+                first = false
+            } else {
+                wavePath.lineTo(x, y)
+            }
+            x += stepPx
+        }
+
+        drawPath(
+            path = wavePath,
+            color = color,
+            style = Stroke(
+                width = strokeWidthPx,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
     }
 }
 
