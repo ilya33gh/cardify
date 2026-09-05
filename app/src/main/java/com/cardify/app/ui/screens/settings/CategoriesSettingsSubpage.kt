@@ -170,66 +170,13 @@ internal fun CategoriesSettingsSubpage(
                     var measuredItemHeightPx by remember { mutableFloatStateOf(0f) }
                     val effectiveSlotHeight = if (measuredItemHeightPx > 0f) measuredItemHeightPx + seamPx else with(density) { 72.dp.toPx() }
 
-                    var localCategories by remember(uiState.categories) { mutableStateOf(uiState.categories) }
+                    var localCategories by remember { mutableStateOf(uiState.categories) }
                     var draggingCategoryId by remember { mutableStateOf<Long?>(null) }
                     var dragOffsetY by remember { mutableFloatStateOf(0f) }
-                    var autoScrollSpeed by remember { mutableFloatStateOf(0f) }
-
-                    val configuration = LocalConfiguration.current
-                    val screenHeightDp = configuration.screenHeightDp.dp
-                    val screenHeightPx = with(density) { screenHeightDp.toPx() }
-                    val topScrollThreshold = with(density) { (statusBarHeight + 120.dp).toPx() }
-                    val bottomScrollThreshold = screenHeightPx - with(density) { 90.dp.toPx() }
 
                     LaunchedEffect(uiState.categories) {
                         if (draggingCategoryId == null) {
                             localCategories = uiState.categories
-                        }
-                    }
-
-                    // Auto-scroll loop while dragging category near screen boundaries
-                    LaunchedEffect(draggingCategoryId, autoScrollSpeed) {
-                        if (draggingCategoryId != null && autoScrollSpeed != 0f) {
-                            while (isActive) {
-                                var cur = localCategories.indexOfFirst { it.id == draggingCategoryId }
-                                if (cur != -1) {
-                                    // Stop scrolling if already at edge boundary in that direction
-                                    if ((autoScrollSpeed < 0f && cur == 0) || (autoScrollSpeed > 0f && cur >= localCategories.size - 1)) {
-                                        break
-                                    }
-
-                                    val consumed = lazyListState.scrollBy(autoScrollSpeed)
-                                    if (consumed == 0f) {
-                                        break
-                                    }
-                                    dragOffsetY += consumed
-
-                                    val swapThreshold = effectiveSlotHeight * 0.65f
-                                    while (cur < localCategories.size - 1 && dragOffsetY > swapThreshold) {
-                                        val mutable = localCategories.toMutableList()
-                                        val item = mutable.removeAt(cur)
-                                        mutable.add(cur + 1, item)
-                                        localCategories = mutable
-                                        dragOffsetY -= effectiveSlotHeight
-                                        cur++
-                                        hapticHelper.performTick()
-                                    }
-                                    while (cur > 0 && dragOffsetY < -swapThreshold) {
-                                        val mutable = localCategories.toMutableList()
-                                        val item = mutable.removeAt(cur)
-                                        mutable.add(cur - 1, item)
-                                        localCategories = mutable
-                                        dragOffsetY += effectiveSlotHeight
-                                        cur--
-                                        hapticHelper.performTick()
-                                    }
-
-                                    val minAllowed = -cur * effectiveSlotHeight
-                                    val maxAllowed = ((localCategories.size - 1) - cur) * effectiveSlotHeight
-                                    dragOffsetY = dragOffsetY.coerceIn(minAllowed, maxAllowed)
-                                }
-                                delay(16)
-                            }
                         }
                     }
 
@@ -257,10 +204,9 @@ internal fun CategoriesSettingsSubpage(
                                         revealedCategoryId = null
                                         draggingCategoryId = category.id
                                         dragOffsetY = 0f
-                                        autoScrollSpeed = 0f
                                         hapticHelper.performHeavyClick()
                                     },
-                                    onDrag = { deltaY, pointerWindowY ->
+                                    onDrag = { deltaY ->
                                         var cur = localCategories.indexOfFirst { it.id == draggingCategoryId }
                                         if (cur != -1) {
                                             val minAllowed = -cur * effectiveSlotHeight
@@ -291,33 +237,18 @@ internal fun CategoriesSettingsSubpage(
                                             val updatedMin = -cur * effectiveSlotHeight
                                             val updatedMax = ((localCategories.size - 1) - cur) * effectiveSlotHeight
                                             dragOffsetY = dragOffsetY.coerceIn(updatedMin, updatedMax)
-
-                                            autoScrollSpeed = when {
-                                                cur > 0 && pointerWindowY > 0f && pointerWindowY < topScrollThreshold -> {
-                                                    val ratio = ((topScrollThreshold - pointerWindowY) / topScrollThreshold.coerceAtLeast(1f)).coerceIn(0.1f, 1f)
-                                                    -with(density) { (12.dp * ratio).toPx() }
-                                                }
-                                                cur < localCategories.size - 1 && pointerWindowY > bottomScrollThreshold -> {
-                                                    val span = (screenHeightPx - bottomScrollThreshold).coerceAtLeast(1f)
-                                                    val ratio = ((pointerWindowY - bottomScrollThreshold) / span).coerceIn(0.1f, 1f)
-                                                    with(density) { (12.dp * ratio).toPx() }
-                                                }
-                                                else -> 0f
-                                            }
                                         }
                                     },
                                     onEndDrag = {
-                                        autoScrollSpeed = 0f
                                         draggingCategoryId = null
                                         dragOffsetY = 0f
                                         hapticHelper.performClick()
                                         viewModel.reorderCategories(localCategories)
                                     },
                                     onCancelDrag = {
-                                        autoScrollSpeed = 0f
                                         draggingCategoryId = null
                                         dragOffsetY = 0f
-                                        localCategories = uiState.categories
+                                        viewModel.reorderCategories(localCategories)
                                     },
                                     onToggleReveal = {
                                         revealedCategoryId = if (revealedCategoryId == category.id) null else category.id
@@ -643,13 +574,18 @@ private fun M3SwipeableCategoryRow(
     dragOffsetY: Float = 0f,
     onMeasuredHeight: (Float) -> Unit = {},
     onStartDrag: () -> Unit = {},
-    onDrag: (deltaY: Float, pointerWindowY: Float) -> Unit = { _, _ -> },
+    onDrag: (deltaY: Float) -> Unit = {},
     onEndDrag: () -> Unit = {},
     onCancelDrag: () -> Unit = {},
     onToggleReveal: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val currentOnStartDrag by rememberUpdatedState(onStartDrag)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnEndDrag by rememberUpdatedState(onEndDrag)
+    val currentOnCancelDrag by rememberUpdatedState(onCancelDrag)
+
     val dynamicCornerRadius by animateDpAsState(
         targetValue = if (isDragging || isRevealed) 24.dp else 6.dp,
         animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
@@ -818,23 +754,20 @@ private fun M3SwipeableCategoryRow(
                 }
 
                 // Drag handle zone
-                var dragHandleCoordinates by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
                 Box(
                     modifier = Modifier
-                        .onGloballyPositioned { dragHandleCoordinates = it }
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                         .padding(start = 12.dp)
                         .size(40.dp)
                         .pointerInput(category.id) {
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { onStartDrag() },
+                                onDragStart = { currentOnStartDrag() },
                                 onDrag = { change, dragAmount ->
                                     change.consume()
-                                    val windowY = dragHandleCoordinates?.positionInWindow()?.y ?: 0f
-                                    onDrag(dragAmount.y, windowY)
+                                    currentOnDrag(dragAmount.y)
                                 },
-                                onDragEnd = { onEndDrag() },
-                                onDragCancel = { onCancelDrag() }
+                                onDragEnd = { currentOnEndDrag() },
+                                onDragCancel = { currentOnCancelDrag() }
                             )
                         },
                     contentAlignment = Alignment.Center
