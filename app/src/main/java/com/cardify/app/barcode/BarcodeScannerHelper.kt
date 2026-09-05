@@ -8,7 +8,8 @@ import com.cardify.app.data.local.entities.BarcodeFormatEnum
 
 data class ScannedBarcodeResult(
     val rawValue: String,
-    val format: BarcodeFormatEnum
+    val format: BarcodeFormatEnum,
+    val boundingBox: android.graphics.Rect? = null
 )
 
 /**

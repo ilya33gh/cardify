@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -18,6 +19,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,8 +41,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +56,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cardify.app.R
+import com.cardify.app.barcode.BarcodeScannerHelper
+import com.cardify.app.barcode.CardBounds
+import com.cardify.app.barcode.CardDetector
+import com.cardify.app.barcode.ScannedBarcodeResult
 import com.cardify.app.data.local.AiSettingsHelper
 import com.cardify.app.domain.model.AiCardRecognitionResult
 import com.cardify.app.ui.components.rememberHapticHelper
@@ -57,6 +67,7 @@ import com.cardify.app.ui.theme.OnestFamily
 import com.cardify.app.ui.theme.PillShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import java.util.concurrent.Executors
 
 @Composable
 fun AiCardCaptureScreen(
@@ -76,10 +87,17 @@ fun AiCardCaptureScreen(
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
     var cameraProviderInstance by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
+    var detectedCardBounds by remember { mutableStateOf<CardBounds?>(null) }
+    var cameraRotatedResolution by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val cardDetector = remember { CardDetector() }
+    val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+
     DisposableEffect(Unit) {
         onDispose {
             isCameraActive = false
             cameraProviderInstance?.unbindAll()
+            cameraExecutor.shutdown()
+            cardDetector.reset()
         }
     }
 
@@ -87,6 +105,17 @@ fun AiCardCaptureScreen(
         if (isAnalyzing) {
             cameraInstance?.cameraControl?.enableTorch(false)
             cameraProviderInstance?.unbindAll()
+        }
+    }
+
+    LaunchedEffect(uiState.step) {
+        cardDetector.reset()
+        detectedCardBounds = null
+    }
+
+    LaunchedEffect(uiState.scannedBarcode) {
+        if (uiState.scannedBarcode != null) {
+            hapticHelper.performClick()
         }
     }
 
@@ -159,7 +188,9 @@ fun AiCardCaptureScreen(
             if (isCameraActive && !isAnalyzing) {
                 AndroidView(
                     factory = { ctx ->
-                        val previewView = PreviewView(ctx)
+                        val previewView = PreviewView(ctx).apply {
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                        }
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
 
                         cameraProviderFuture.addListener({
@@ -175,6 +206,30 @@ fun AiCardCaptureScreen(
                                 .build()
                             imageCaptureInstance = imageCapture
 
+                            val imageAnalysis = ImageAnalysis.Builder()
+                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                .build()
+
+                            imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
+                                try {
+                                    val lumSample = cardDetector.sampleLuminance(imageProxy)
+                                    val rotation = imageProxy.imageInfo.rotationDegrees
+                                    val rotW = if (rotation == 90 || rotation == 270) imageProxy.height else imageProxy.width
+                                    val rotH = if (rotation == 90 || rotation == 270) imageProxy.width else imageProxy.height
+                                    cameraRotatedResolution = Pair(rotW, rotH)
+
+                                    BarcodeScannerHelper.processImageProxyAsync(imageProxy) { result ->
+                                        if (result != null) {
+                                            viewModel.onBarcodeDetected(result)
+                                        }
+                                        val bounds = cardDetector.detectFromSample(lumSample, result?.boundingBox, rotW, rotH)
+                                        detectedCardBounds = bounds
+                                    }
+                                } catch (_: Throwable) {
+                                    imageProxy.close()
+                                }
+                            }
+
                             val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
 
                             try {
@@ -183,7 +238,8 @@ fun AiCardCaptureScreen(
                                     lifecycleOwner,
                                     cameraSelector,
                                     preview,
-                                    imageCapture
+                                    imageCapture,
+                                    imageAnalysis
                                 )
                                 cameraInstance = cam
                             } catch (e: Exception) {
@@ -204,7 +260,10 @@ fun AiCardCaptureScreen(
             // Viewfinder and card frame (only while capturing)
             if (!isAnalyzing) {
                 AiCardViewfinder(
-                    step = uiState.step
+                    step = uiState.step,
+                    cardBounds = detectedCardBounds,
+                    cameraResolution = cameraRotatedResolution,
+                    scannedBarcode = uiState.scannedBarcode
                 )
             }
         } else {
@@ -398,9 +457,33 @@ fun AiCardCaptureScreen(
                                     }
                                     imageProxy.close()
 
+                                    val currentBounds = detectedCardBounds
+                                    val croppedBitmap = if (currentBounds != null && currentBounds.confidence >= 0.45f) {
+                                        try {
+                                            val cropLeft = (currentBounds.left * rotated.width).toInt()
+                                            val cropTop = (currentBounds.top * rotated.height).toInt()
+                                            val cropWidth = (currentBounds.width * rotated.width).toInt()
+                                            val cropHeight = (currentBounds.height * rotated.height).toInt()
+
+                                            val marginX = (cropWidth * 0.05f).toInt()
+                                            val marginY = (cropHeight * 0.05f).toInt()
+
+                                            val safeLeft = (cropLeft - marginX).coerceIn(0, rotated.width - 1)
+                                            val safeTop = (cropTop - marginY).coerceIn(0, rotated.height - 1)
+                                            val safeWidth = (cropWidth + 2 * marginX).coerceIn(100, rotated.width - safeLeft)
+                                            val safeHeight = (cropHeight + 2 * marginY).coerceIn(100, rotated.height - safeTop)
+
+                                            Bitmap.createBitmap(rotated, safeLeft, safeTop, safeWidth, safeHeight)
+                                        } catch (_: Throwable) {
+                                            rotated
+                                        }
+                                    } else {
+                                        rotated
+                                    }
+
                                     when (uiState.step) {
-                                        AiCaptureStep.FRONT -> viewModel.onFrontCaptured(rotated)
-                                        AiCaptureStep.BACK -> viewModel.onBackCaptured(rotated)
+                                        AiCaptureStep.FRONT -> viewModel.onFrontCaptured(croppedBitmap)
+                                        AiCaptureStep.BACK -> viewModel.onBackCaptured(croppedBitmap)
                                         AiCaptureStep.ANALYZING -> Unit
                                     }
                                 }
@@ -502,64 +585,289 @@ fun AiCardCaptureScreen(
 
 @Composable
 private fun AiCardViewfinder(
-    step: AiCaptureStep
+    step: AiCaptureStep,
+    cardBounds: CardBounds?,
+    cameraResolution: Pair<Int, Int>?,
+    scannedBarcode: ScannedBarcodeResult?
 ) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+    val density = LocalDensity.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val hasDetectedCard = cardBounds != null
+
+    val infiniteTransition = rememberInfiniteTransition(label = "viewfinder_effects")
+    val pulseGlow by infiniteTransition.animateFloat(
+        initialValue = 0.65f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_glow"
+    )
+    val laserProgress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "laser_progress"
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize()
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 24.dp)
+        val screenW = maxWidth
+        val screenH = maxHeight
+        val screenWPx = with(density) { screenW.toPx() }
+        val screenHPx = with(density) { screenH.toPx() }
+
+        // Default centered viewfinder frame
+        val defaultWidthPx = screenWPx * 0.86f
+        val defaultHeightPx = defaultWidthPx / 1.586f
+        val defaultLeftPx = (screenWPx - defaultWidthPx) / 2f
+        val defaultTopPx = (screenHPx - defaultHeightPx) / 2f - with(density) { 36.dp.toPx() }
+
+        val targetLeftPx: Float
+        val targetTopPx: Float
+        val targetWidthPx: Float
+        val targetHeightPx: Float
+
+        if (cardBounds != null && cameraResolution != null) {
+            val screenBounds = cardBounds.toScreenBounds(
+                screenWidth = screenWPx,
+                screenHeight = screenHPx,
+                camRotatedWidth = cameraResolution.first,
+                camRotatedHeight = cameraResolution.second
+            )
+            targetLeftPx = screenWPx * screenBounds.left
+            targetTopPx = screenHPx * screenBounds.top
+            targetWidthPx = screenWPx * screenBounds.width
+            targetHeightPx = screenHPx * screenBounds.height
+        } else {
+            targetLeftPx = defaultLeftPx
+            targetTopPx = defaultTopPx
+            targetWidthPx = defaultWidthPx
+            targetHeightPx = defaultHeightPx
+        }
+
+        // Physical spring animation for hugging effect
+        val animLeft by animateFloatAsState(
+            targetValue = targetLeftPx,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "frame_left"
+        )
+        val animTop by animateFloatAsState(
+            targetValue = targetTopPx,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "frame_top"
+        )
+        val animWidth by animateFloatAsState(
+            targetValue = targetWidthPx,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "frame_width"
+        )
+        val animHeight by animateFloatAsState(
+            targetValue = targetHeightPx,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "frame_height"
+        )
+
+        val frameLeftDp = with(density) { animLeft.toDp() }
+        val frameTopDp = with(density) { animTop.toDp() }
+        val frameWidthDp = with(density) { animWidth.toDp() }
+        val frameHeightDp = with(density) { animHeight.toDp() }
+
+        // Floating Barcode Detected Pill Badge (above the frame)
+        AnimatedVisibility(
+            visible = scannedBarcode != null,
+            enter = fadeIn(tween(250)) + slideInVertically { -20 },
+            exit = fadeOut(tween(200)),
+            modifier = Modifier
+                .offset(
+                    y = (frameTopDp - 44.dp).coerceAtLeast(68.dp)
+                )
+                .fillMaxWidth()
         ) {
-            // Card Frame (Standard ID-1 aspect ratio: 85.6 / 53.98 ≈ 1.586)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Surface(
+                    shape = PillShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shadowElevation = 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.ai_capture_barcode_detected, scannedBarcode?.rawValue ?: ""),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = OnestFamily
+                            ),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+        }
+
+        // The Dynamic Hugging Card Frame
+        Box(
+            modifier = Modifier
+                .offset(x = frameLeftDp, y = frameTopDp)
+                .size(width = frameWidthDp, height = frameHeightDp)
+                .border(
+                    width = if (hasDetectedCard) 2.5.dp else 2.dp,
+                    color = if (hasDetectedCard) {
+                        primaryColor.copy(alpha = pulseGlow)
+                    } else {
+                        Color.White.copy(alpha = 0.70f)
+                    },
+                    shape = RoundedCornerShape(18.dp)
+                )
+                .clip(RoundedCornerShape(18.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            // Corner Bracket Accents
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val cornerLen = 26.dp.toPx()
+                val strokeWidth = 3.5.dp.toPx()
+                val cornerColor = if (hasDetectedCard) primaryColor else Color.White
+                val radius = 18.dp.toPx()
+
+                // Top-Left
+                drawPath(
+                    path = Path().apply {
+                        moveTo(0f, cornerLen)
+                        lineTo(0f, radius)
+                        quadraticTo(0f, 0f, radius, 0f)
+                        lineTo(cornerLen, 0f)
+                    },
+                    color = cornerColor,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+                // Top-Right
+                drawPath(
+                    path = Path().apply {
+                        moveTo(size.width - cornerLen, 0f)
+                        lineTo(size.width - radius, 0f)
+                        quadraticTo(size.width, 0f, size.width, radius)
+                        lineTo(size.width, cornerLen)
+                    },
+                    color = cornerColor,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+                // Bottom-Left
+                drawPath(
+                    path = Path().apply {
+                        moveTo(0f, size.height - cornerLen)
+                        lineTo(0f, size.height - radius)
+                        quadraticTo(0f, size.height, radius, size.height)
+                        lineTo(cornerLen, size.height)
+                    },
+                    color = cornerColor,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+                // Bottom-Right
+                drawPath(
+                    path = Path().apply {
+                        moveTo(size.width - cornerLen, size.height)
+                        lineTo(size.width - radius, size.height)
+                        quadraticTo(size.width, size.height, size.width, size.height - radius)
+                        lineTo(size.width, size.height - cornerLen)
+                    },
+                    color = cornerColor,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+            }
+
+            // Laser sweep line (subtle scan effect)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1.586f)
-                    .border(
-                        width = 2.5.dp,
-                        color = Color.White.copy(alpha = 0.85f),
-                        shape = RoundedCornerShape(18.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                // Inner subtle corner brackets or icon hint
-                if (step == AiCaptureStep.FRONT) {
-                    Icon(
-                        imageVector = Icons.Rounded.Storefront,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.25f),
-                        modifier = Modifier.size(56.dp)
+                    .height(2.5.dp)
+                    .offset(y = with(density) { (animHeight * laserProgress - animHeight / 2f).toDp() })
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                if (hasDetectedCard) primaryColor.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.5f),
+                                Color.Transparent
+                            )
+                        )
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.QrCodeScanner,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.25f),
-                        modifier = Modifier.size(56.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Instruction Hints
-            Text(
-                text = if (step == AiCaptureStep.FRONT) {
-                    stringResource(R.string.ai_capture_step_front_title)
-                } else {
-                    stringResource(R.string.ai_capture_step_back_title)
-                },
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = OnestFamily,
-                    fontSize = 17.sp
-                ),
-                color = Color.White
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            // Center watermark icon (fades out when card is detected to avoid obstructing card preview)
+            val iconAlpha by animateFloatAsState(
+                targetValue = if (hasDetectedCard) 0f else 0.35f,
+                animationSpec = tween(200),
+                label = "iconAlpha"
+            )
+            if (iconAlpha > 0.02f) {
+                Icon(
+                    imageVector = if (step == AiCaptureStep.FRONT) Icons.Rounded.Storefront else Icons.Rounded.QrCodeScanner,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = iconAlpha),
+                    modifier = Modifier.size(54.dp)
+                )
+            }
+        }
+
+        // Instructional Hints (floating dynamically right below the hugging frame)
+        Column(
+            modifier = Modifier
+                .offset(
+                    y = (frameTopDp + frameHeightDp + 16.dp).coerceAtMost(screenH - 180.dp)
+                )
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(
+                shape = PillShape,
+                color = Color.Black.copy(alpha = 0.45f)
+            ) {
+                Text(
+                    text = if (step == AiCaptureStep.FRONT) {
+                        stringResource(R.string.ai_capture_step_front_title)
+                    } else {
+                        stringResource(R.string.ai_capture_step_back_title)
+                    },
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = OnestFamily,
+                        fontSize = 16.sp
+                    ),
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = if (step == AiCaptureStep.FRONT) {
@@ -567,8 +875,8 @@ private fun AiCardViewfinder(
                 } else {
                     stringResource(R.string.ai_capture_step_back_hint)
                 },
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                color = Color.White.copy(alpha = 0.75f),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                color = Color.White.copy(alpha = 0.80f),
                 textAlign = TextAlign.Center
             )
         }

@@ -23,7 +23,6 @@ class MlKitBarcodeDecoder : BarcodeDecoder {
         .build()
 
     private val scanner = BarcodeScanning.getClient(scannerOptions)
-    private val zxingFallback = ZxingBarcodeDecoder()
 
     @OptIn(ExperimentalGetImage::class)
     override fun processImageProxyAsync(
@@ -78,7 +77,7 @@ class MlKitBarcodeDecoder : BarcodeDecoder {
     override suspend fun processUri(context: Context, uri: Uri): ScannedBarcodeResult? = withContext(Dispatchers.IO) {
         try {
             val image = InputImage.fromFilePath(context, uri)
-            val mlResult = suspendCancellableCoroutine<ScannedBarcodeResult?> { continuation ->
+            suspendCancellableCoroutine<ScannedBarcodeResult?> { continuation ->
                 scanner.process(image)
                     .addOnSuccessListener { barcodes ->
                         val result = barcodes.firstOrNull()?.let { toScannedResult(it) }
@@ -88,17 +87,60 @@ class MlKitBarcodeDecoder : BarcodeDecoder {
                         continuation.resume(null)
                     }
             }
-            if (mlResult != null) return@withContext mlResult
-        } catch (_: Exception) {}
-
-        // Fallback to ZXing
-        zxingFallback.processUri(context, uri)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     override suspend fun processBitmap(bitmap: Bitmap): ScannedBarcodeResult? = withContext(Dispatchers.Default) {
+        // 1. Scale down if huge (e.g. 12MP/50MP full camera photo) to prevent ML Kit memory/resolution issues
+        val maxDim = maxOf(bitmap.width, bitmap.height)
+        val workingBitmap = if (maxDim > 1600) {
+            val scale = 1600f / maxDim
+            Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * scale).toInt(),
+                (bitmap.height * scale).toInt(),
+                true
+            )
+        } else {
+            bitmap
+        }
+
+        // 2. Try all 4 cardinal orientations (0, 90, 180, 270 degrees)
+        for (rotation in intArrayOf(0, 90, 180, 270)) {
+            val result = decodeMlKitImage(workingBitmap, rotation)
+            if (result != null) return@withContext result
+        }
+
+        // 3. If scaled down and didn't find barcode, try original full-resolution bitmap
+        if (workingBitmap !== bitmap) {
+            for (rotation in intArrayOf(0, 90)) {
+                val result = decodeMlKitImage(bitmap, rotation)
+                if (result != null) return@withContext result
+            }
+        }
+
+        // 4. Try center crop of the card area (typical card viewfinder area)
         try {
-            val image = InputImage.fromBitmap(bitmap, 0)
-            val mlResult = suspendCancellableCoroutine<ScannedBarcodeResult?> { continuation ->
+            val cropW = (bitmap.width * 0.85f).toInt()
+            val cropH = (bitmap.height * 0.70f).toInt()
+            val cropX = ((bitmap.width - cropW) / 2).coerceAtLeast(0)
+            val cropY = ((bitmap.height - cropH) / 2).coerceAtLeast(0)
+            if (cropW > 100 && cropH > 100 && (cropW != bitmap.width || cropH != bitmap.height)) {
+                val cropped = Bitmap.createBitmap(bitmap, cropX, cropY, cropW, cropH)
+                val result = decodeMlKitImage(cropped, 0)
+                if (result != null) return@withContext result
+            }
+        } catch (_: Throwable) {}
+
+        null
+    }
+
+    private suspend fun decodeMlKitImage(bitmap: Bitmap, rotationDegrees: Int): ScannedBarcodeResult? {
+        return try {
+            val image = InputImage.fromBitmap(bitmap, rotationDegrees)
+            suspendCancellableCoroutine { continuation ->
                 scanner.process(image)
                     .addOnSuccessListener { barcodes ->
                         val result = barcodes.firstOrNull()?.let { toScannedResult(it) }
@@ -108,18 +150,20 @@ class MlKitBarcodeDecoder : BarcodeDecoder {
                         continuation.resume(null)
                     }
             }
-            if (mlResult != null) return@withContext mlResult
-        } catch (_: Exception) {}
-
-        // Fallback to ZXing
-        zxingFallback.processBitmap(bitmap)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun toScannedResult(barcode: Barcode): ScannedBarcodeResult? {
         val rawValue = barcode.rawValue ?: barcode.displayValue ?: return null
         if (rawValue.isBlank()) return null
         val format = mapMlKitFormat(barcode.format)
-        return ScannedBarcodeResult(rawValue = rawValue, format = format)
+        return ScannedBarcodeResult(
+            rawValue = rawValue,
+            format = format,
+            boundingBox = barcode.boundingBox
+        )
     }
 
     private fun mapMlKitFormat(format: Int): BarcodeFormatEnum = when (format) {

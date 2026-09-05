@@ -90,7 +90,9 @@ class AiCardCaptureViewModel(
     }
 
     fun onBarcodeDetected(result: ScannedBarcodeResult) {
-        // No-op: Real-time barcode scanning is disabled in favor of analysis-time scanning
+        if (_uiState.value.scannedBarcode?.rawValue != result.rawValue) {
+            _uiState.value = _uiState.value.copy(scannedBarcode = result)
+        }
     }
 
     fun skipBackSide() {
@@ -196,8 +198,13 @@ class AiCardCaptureViewModel(
             try {
                 val back = _uiState.value.backBitmap
 
-                // 1. Scan for QR-code / Barcode on captured photos in background during AI analysis
+                // 1. Scan for QR-code / Barcode (prioritize live-detected barcode from CameraX stream)
                 val barcodeDeferred = async(Dispatchers.Default) {
+                    val liveBarcode = _uiState.value.scannedBarcode
+                    if (liveBarcode != null) {
+                        return@async liveBarcode
+                    }
+
                     var scanned: ScannedBarcodeResult? = null
                     // Check back photo first (standard for loyalty cards)
                     if (back != null) {
