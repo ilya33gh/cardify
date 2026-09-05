@@ -312,4 +312,8 @@
     <string name="ai_stats_clear_dialog_desc">All request history and token consumption statistics will be reset.</string>
     <string name="ai_stats_tokens_in_out">In: %1$s • Out: %2$s</string>
     <string name="ai_stats_requests_count">%1$d req.</string>
+    <string name="ai_stats_log_today">Today, %1$s</string>
+    <string name="ai_stats_tokens_count_badge">%1$s tokens</string>
+    <string name="ai_stats_exact_time">Exact time: %1$s</string>
+    <string name="ai_stats_model_id">Model ID: %1$s</string>
 </resources>

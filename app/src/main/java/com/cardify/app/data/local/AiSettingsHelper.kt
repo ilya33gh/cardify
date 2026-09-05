@@ -101,25 +101,15 @@ object AiSettingsHelper {
         _selectedProvider.value = AiProvider.fromId(providerId)
         _apiKey.value = prefs.getString(KEY_GEMINI_API_KEY, "") ?: ""
 
-        val savedModel = prefs.getString(KEY_GEMINI_MODEL, DEFAULT_GEMINI_MODEL) ?: DEFAULT_GEMINI_MODEL
-        _selectedModel.value = if (
-            savedModel.startsWith("gemini-1.0") ||
-            savedModel == "gemini-pro" ||
-            savedModel.contains("3.7") ||
-            savedModel.contains("3.8") ||
-            savedModel.contains("3.5") ||
-            savedModel.contains("2.5")
-        ) {
-            DEFAULT_GEMINI_MODEL
-        } else {
-            savedModel
-        }
+        val savedModel = prefs.getString(KEY_GEMINI_MODEL, DEFAULT_GEMINI_MODEL)?.trim()?.ifBlank { DEFAULT_GEMINI_MODEL } ?: DEFAULT_GEMINI_MODEL
+        _selectedModel.value = savedModel
 
         val cached = loadCachedModels(context)
-        if (cached.isNotEmpty()) {
-            _availableModels.value = cached
+        val initialModels = if (cached.isNotEmpty()) cached else DEFAULT_MODELS
+        _availableModels.value = if (initialModels.none { it.id == savedModel }) {
+            initialModels + AiModelInfo(savedModel, getModelDisplayName(savedModel))
         } else {
-            _availableModels.value = DEFAULT_MODELS
+            initialModels
         }
     }
 
@@ -150,9 +140,13 @@ object AiSettingsHelper {
     }
 
     fun setModel(context: Context, model: String) {
+        val trimmed = model.trim().ifBlank { DEFAULT_GEMINI_MODEL }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(KEY_GEMINI_MODEL, model).apply()
-        _selectedModel.value = model
+        prefs.edit().putString(KEY_GEMINI_MODEL, trimmed).apply()
+        _selectedModel.value = trimmed
+        if (_availableModels.value.none { it.id == trimmed }) {
+            _availableModels.value = _availableModels.value + AiModelInfo(trimmed, getModelDisplayName(trimmed))
+        }
     }
 
     /**
@@ -353,8 +347,14 @@ object AiSettingsHelper {
                 val response = reader.use { it.readText() }
                 val parsed = parseModelsResponse(response)
                 if (parsed.isNotEmpty()) {
-                    _availableModels.value = parsed
-                    saveCachedModels(context ?: appContext, parsed)
+                    val currentSelected = _selectedModel.value
+                    val modelsToSet = if (currentSelected.isNotBlank() && parsed.none { it.id == currentSelected }) {
+                        parsed + AiModelInfo(currentSelected, getModelDisplayName(currentSelected))
+                    } else {
+                        parsed
+                    }
+                    _availableModels.value = modelsToSet
+                    saveCachedModels(context ?: appContext, modelsToSet)
                 }
                 Result.success(parsed)
             } else {
@@ -409,11 +409,6 @@ object AiSettingsHelper {
                 val response = reader.use { it.readText() }
 
                 val parsed = parseModelsResponse(response)
-                if (parsed.isNotEmpty()) {
-                    _availableModels.value = parsed
-                    saveCachedModels(appContext, parsed)
-                }
-
                 val matchedDisplayName = parsed.find { it.id == model }?.displayName
                     ?: getModelDisplayName(model)
 

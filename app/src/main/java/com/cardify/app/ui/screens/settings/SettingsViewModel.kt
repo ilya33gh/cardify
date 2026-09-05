@@ -219,11 +219,6 @@ class SettingsViewModel(
 
     fun setAiApiKey(context: Context, key: String) {
         AiSettingsHelper.setApiKey(context, key)
-        if (key.trim().isNotBlank()) {
-            viewModelScope.launch {
-                AiSettingsHelper.fetchAvailableModels(key.trim(), context)
-            }
-        }
     }
 
     fun setAiModel(context: Context, model: String) {

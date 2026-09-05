@@ -312,4 +312,8 @@
     <string name="ai_stats_clear_dialog_desc">Будет удалена вся история запросов и статистика потраченных токенов.</string>
     <string name="ai_stats_tokens_in_out">Вход: %1$s • Выход: %2$s</string>
     <string name="ai_stats_requests_count">%1$d запр.</string>
+    <string name="ai_stats_log_today">Сегодня, %1$s</string>
+    <string name="ai_stats_tokens_count_badge">%1$s токенов</string>
+    <string name="ai_stats_exact_time">Точное время: %1$s</string>
+    <string name="ai_stats_model_id">Модель ID: %1$s</string>
 </resources>

@@ -1375,21 +1375,19 @@ private fun AiModelBottomSheet(
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
 
-    LaunchedEffect(hasApiKey) {
-        if (hasApiKey) {
-            onRefresh()
-        }
-    }
-
-    val validModels = remember(models) {
-        models.filter { model ->
+    val validModels = remember(models, currentModel) {
+        val filtered = models.filter { model ->
             val id = model.id.trim()
             val name = model.displayName.trim()
             if (id.isBlank() || name.isBlank()) return@filter false
             val lower = (id + " " + name).lowercase()
             if (lower.contains("banana") || lower.contains("nana") || lower.contains("image") || lower.contains("nano")) return@filter false
             lower.contains("flash") || lower.contains("pro")
+        }.toMutableList()
+        if (currentModel.isNotBlank() && filtered.none { it.id == currentModel }) {
+            filtered.add(0, AiSettingsHelper.AiModelInfo(currentModel, AiSettingsHelper.getModelDisplayName(currentModel)))
         }
+        filtered
     }
 
     ModalBottomSheet(
@@ -1766,7 +1764,7 @@ private fun AiUsageLogItemCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${formatTokenCount(log.totalTokens)} токенов",
+                            text = stringResource(R.string.ai_stats_tokens_count_badge, formatTokenCount(log.totalTokens)),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = OnestFamily,
                                 fontWeight = FontWeight.Bold,
@@ -1798,13 +1796,13 @@ private fun AiUsageLogItemCard(
                         java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault())
                     }
                     Text(
-                        text = "Точное время: ${fullDateFormat.format(java.util.Date(log.timestamp))}",
+                        text = stringResource(R.string.ai_stats_exact_time, fullDateFormat.format(java.util.Date(log.timestamp))),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Модель ID: ${log.model}",
+                        text = stringResource(R.string.ai_stats_model_id, log.model),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1818,14 +1816,15 @@ private val tokenNumberFormat = java.text.NumberFormat.getInstance()
 
 private fun formatTokenCount(count: Long): String = tokenNumberFormat.format(count)
 
+@Composable
 private fun formatLogTimestamp(timestamp: Long): String {
-    val date = java.util.Date(timestamp)
-    val isToday = android.text.format.DateUtils.isToday(timestamp)
+    val date = remember(timestamp) { java.util.Date(timestamp) }
+    val isToday = remember(timestamp) { android.text.format.DateUtils.isToday(timestamp) }
     return if (isToday) {
-        val timeFormat = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
-        "Сегодня, ${timeFormat.format(date)}"
+        val timeFormat = remember { java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()) }
+        stringResource(R.string.ai_stats_log_today, timeFormat.format(date))
     } else {
-        val dateTimeFormat = java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault())
+        val dateTimeFormat = remember { java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()) }
         dateTimeFormat.format(date)
     }
 }
