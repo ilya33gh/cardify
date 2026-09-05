@@ -2,6 +2,8 @@ package com.cardify.app.data.ai
 
 import android.graphics.Bitmap
 import com.cardify.app.data.local.AiSettingsHelper
+import com.cardify.app.data.local.AiUsageTracker
+import com.cardify.app.data.local.AiUsageType
 import com.cardify.app.domain.model.AiCardRecognitionResult
 import com.cardify.app.domain.model.CardColorPalette
 import com.cardify.app.domain.repository.AiCardRecognitionService
@@ -114,7 +116,7 @@ class GeminiCardRecognitionClient : AiCardRecognitionService {
             if (responseCode == HttpURLConnection.HTTP_OK) {
                 val reader = BufferedReader(InputStreamReader(connection.inputStream, "UTF-8"))
                 val responseString = reader.use { it.readText() }
-                parseGeminiResponse(responseString)
+                parseGeminiResponse(responseString, model)
             } else {
                 val errorStream = connection.errorStream
                 val errorResponse = errorStream?.bufferedReader()?.use { it.readText() } ?: ""
@@ -170,7 +172,7 @@ Output strictly valid JSON with these fields.
 """.trimIndent()
     }
 
-    private fun parseGeminiResponse(responseString: String): Result<AiCardRecognitionResult> {
+    private fun parseGeminiResponse(responseString: String, model: String): Result<AiCardRecognitionResult> {
         return try {
             val rootJson = JSONObject(responseString)
             val candidates = rootJson.optJSONArray("candidates")
@@ -200,6 +202,24 @@ Output strictly valid JSON with these fields.
 
             // Normalize color to CardColorPalette option
             val normalizedColor = normalizeColor(rawColor)
+
+            // Track AI card recognition token usage
+            try {
+                val usageMetadata = rootJson.optJSONObject("usageMetadata")
+                val pTokens = usageMetadata?.optLong("promptTokenCount") ?: 0L
+                val cTokens = usageMetadata?.optLong("candidatesTokenCount") ?: 0L
+                val tTokens = usageMetadata?.optLong("totalTokenCount") ?: (pTokens + cTokens)
+
+                AiUsageTracker.recordUsage(
+                    type = AiUsageType.CARD_RECOGNITION,
+                    model = model,
+                    provider = AiSettingsHelper.selectedProvider.value,
+                    promptTokens = if (pTokens > 0L) pTokens else 400L,
+                    candidateTokens = if (cTokens > 0L) cTokens else 80L,
+                    totalTokens = if (tTokens > 0L) tTokens else 480L,
+                    queryOrDetails = title?.ifBlank { "Распознавание карты" } ?: "Распознавание карты"
+                )
+            } catch (_: Exception) { }
 
             Result.success(
                 AiCardRecognitionResult(

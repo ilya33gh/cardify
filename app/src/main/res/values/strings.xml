@@ -295,4 +295,21 @@
     <string name="ai_capture_photo_load_error">Не удалось загрузить фото</string>
     <string name="ai_capture_front_missing">Лицевая сторона не сфотографирована</string>
     <string name="ai_capture_photo_capture_error">Ошибка съёмки</string>
+
+    <!-- AI Statistics & Logs -->
+    <string name="ai_stats_section_title">Статистика использования</string>
+    <string name="ai_stats_summary_title">Расход токенов</string>
+    <string name="ai_stats_input_tokens">Входящие</string>
+    <string name="ai_stats_output_tokens">Исходящие</string>
+    <string name="ai_stats_total_tokens">Всего</string>
+    <string name="ai_stats_logs_title">История запросов</string>
+    <string name="ai_stats_logs_empty">Запросов пока не было</string>
+    <string name="ai_stats_logs_empty_desc">Здесь будут отображаться запросы к нейросети и расход токенов</string>
+    <string name="ai_stats_badge_search">Поиск</string>
+    <string name="ai_stats_badge_recognition">Распознавание</string>
+    <string name="ai_stats_clear_action">Очистить</string>
+    <string name="ai_stats_clear_dialog_title">Очистить статистику?</string>
+    <string name="ai_stats_clear_dialog_desc">Будет удалена вся история запросов и статистика потраченных токенов.</string>
+    <string name="ai_stats_tokens_in_out">Вход: %1$s • Выход: %2$s</string>
+    <string name="ai_stats_requests_count">%1$d запр.</string>
 </resources>

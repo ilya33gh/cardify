@@ -295,4 +295,21 @@
     <string name="ai_capture_photo_load_error">Failed to load photo</string>
     <string name="ai_capture_front_missing">Front side photo is missing</string>
     <string name="ai_capture_photo_capture_error">Capture error</string>
+
+    <!-- AI Statistics & Logs -->
+    <string name="ai_stats_section_title">Usage Statistics</string>
+    <string name="ai_stats_summary_title">Token Consumption</string>
+    <string name="ai_stats_input_tokens">Input</string>
+    <string name="ai_stats_output_tokens">Output</string>
+    <string name="ai_stats_total_tokens">Total</string>
+    <string name="ai_stats_logs_title">Request History</string>
+    <string name="ai_stats_logs_empty">No requests yet</string>
+    <string name="ai_stats_logs_empty_desc">Recent AI queries and token consumption will appear here</string>
+    <string name="ai_stats_badge_search">Search</string>
+    <string name="ai_stats_badge_recognition">Recognition</string>
+    <string name="ai_stats_clear_action">Clear</string>
+    <string name="ai_stats_clear_dialog_title">Clear statistics?</string>
+    <string name="ai_stats_clear_dialog_desc">All request history and token consumption statistics will be reset.</string>
+    <string name="ai_stats_tokens_in_out">In: %1$s • Out: %2$s</string>
+    <string name="ai_stats_requests_count">%1$d req.</string>
 </resources>

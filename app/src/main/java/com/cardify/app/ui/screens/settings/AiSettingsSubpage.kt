@@ -23,6 +23,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +39,8 @@ import androidx.compose.ui.unit.sp
 import com.cardify.app.R
 import com.cardify.app.data.local.AiProvider
 import com.cardify.app.data.local.AiSettingsHelper
+import com.cardify.app.data.local.AiUsageLog
+import com.cardify.app.data.local.AiUsageType
 import com.cardify.app.ui.components.M3ExpressiveCollapsingHeader
 import com.cardify.app.ui.components.rememberHapticHelper
 import com.cardify.app.ui.theme.BottomSheetTopShape
@@ -60,6 +64,10 @@ internal fun AiSettingsSubpage(
 
     var showAiProviderBottomSheet by remember { mutableStateOf(false) }
     var showAiModelBottomSheet by remember { mutableStateOf(false) }
+    val aiStats by viewModel.aiStats.collectAsState()
+    val aiLogs by viewModel.aiLogs.collectAsState()
+    var isLogsExpanded by remember { mutableStateOf(false) }
+    var showClearStatsConfirmDialog by remember { mutableStateOf(false) }
 
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val density = LocalDensity.current
@@ -645,6 +653,396 @@ internal fun AiSettingsSubpage(
                     }
                 }
             }
+
+            // 3. AI Usage Statistics & Logs Section
+            item(key = "ai_stats_section", contentType = "stats_section") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.ai_stats_section_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 14.dp, bottom = 10.dp)
+                    )
+
+                    // 1. Summary Card (Сводка с потраченными input, output и общим количеством токенов)
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DataUsage,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        text = stringResource(R.string.ai_stats_summary_title),
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = OnestFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+
+                                if (aiStats.requestCount > 0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                                        contentColor = MaterialTheme.colorScheme.primary
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.ai_stats_requests_count, aiStats.requestCount),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = OnestFamily,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 12.sp
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // 3-Column Token Metric Tiles
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Input Tokens Tile
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ArrowDownward,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.ai_stats_input_tokens),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = OnestFamily,
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = formatTokenCount(aiStats.totalInputTokens),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontFamily = OnestFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 17.sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                // Output Tokens Tile
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ArrowUpward,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.ai_stats_output_tokens),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = OnestFamily,
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = formatTokenCount(aiStats.totalOutputTokens),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontFamily = OnestFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 17.sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                // Total Tokens Tile
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.tertiary,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.ai_stats_total_tokens),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = OnestFamily,
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = formatTokenCount(aiStats.totalTokens),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontFamily = OnestFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 17.sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // 2. Expandable Usage Logs Section (Оформление логов в виде раскрывающегося списка)
+                    val logHeaderRadius by animateDpAsState(
+                        targetValue = if (isLogsExpanded) 6.dp else 24.dp,
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        label = "logHeaderRadius"
+                    )
+
+                    Surface(
+                        onClick = {
+                            hapticHelper.performClick()
+                            isLogsExpanded = !isLogsExpanded
+                        },
+                        shape = RoundedCornerShape(
+                            topStart = 24.dp,
+                            topEnd = 24.dp,
+                            bottomStart = logHeaderRadius,
+                            bottomEnd = logHeaderRadius
+                        ),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.History,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(R.string.ai_stats_logs_title),
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = OnestFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 16.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (aiLogs.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.secondaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                        ) {
+                                            Text(
+                                                text = "${aiLogs.size}",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = OnestFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.sp
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = if (aiLogs.isEmpty())
+                                        stringResource(R.string.ai_stats_logs_empty)
+                                    else
+                                        stringResource(R.string.ai_stats_summary_title),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            if (aiLogs.isNotEmpty()) {
+                                IconButton(
+                                    onClick = {
+                                        hapticHelper.performClick()
+                                        showClearStatsConfirmDialog = true
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = stringResource(R.string.ai_stats_clear_action),
+                                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
+
+                            val chevronRotation by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = if (isLogsExpanded) 180f else 0f,
+                                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                                label = "chevronRotation"
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .graphicsLayer { rotationZ = chevronRotation }
+                            )
+                        }
+                    }
+
+                    // Expandable Logs Body
+                    AnimatedVisibility(
+                        visible = isLogsExpanded,
+                        enter = expandVertically(animationSpec = tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(250)),
+                        exit = shrinkVertically(animationSpec = tween(260, easing = FastOutSlowInEasing)) + fadeOut(tween(200))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (aiLogs.isEmpty()) {
+                                Surface(
+                                    shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.History,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                            modifier = Modifier.size(40.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Text(
+                                            text = stringResource(R.string.ai_stats_logs_empty),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontFamily = OnestFamily,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 15.sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.ai_stats_logs_empty_desc),
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        )
+                                    }
+                                }
+                            } else {
+                                aiLogs.forEachIndexed { index, log ->
+                                    val itemShape = when {
+                                        aiLogs.size == 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+                                        index == aiLogs.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+                                        else -> RoundedCornerShape(6.dp)
+                                    }
+                                    AiUsageLogItemCard(
+                                        log = log,
+                                        shape = itemShape
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Pinned Collapsing Header
@@ -653,6 +1051,49 @@ internal fun AiSettingsSubpage(
             onNavigateBack = onNavigateBack,
             collapseFractionProvider = collapseFractionProvider,
             modifier = Modifier.align(Alignment.TopCenter)
+        )
+    }
+
+    if (showClearStatsConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearStatsConfirmDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.ai_stats_clear_dialog_title),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = OnestFamily,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.ai_stats_clear_dialog_desc),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        hapticHelper.performClick()
+                        showClearStatsConfirmDialog = false
+                        viewModel.clearAiStats(context)
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.ai_stats_clear_action),
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showClearStatsConfirmDialog = false }
+                ) {
+                    Text(stringResource(R.string.cancel_action))
+                }
+            }
         )
     }
 
@@ -1116,5 +1557,275 @@ private fun AiModelBottomSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AiUsageLogItemCard(
+    log: AiUsageLog,
+    shape: Shape
+) {
+    var isItemExpanded by remember { mutableStateOf(false) }
+    val hapticHelper = rememberHapticHelper()
+
+    Surface(
+        onClick = {
+            hapticHelper.performClick()
+            isItemExpanded = !isItemExpanded
+        },
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp)
+        ) {
+            // Top row: Badges and timestamp
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val badgeText = when (log.type) {
+                    AiUsageType.SEARCH -> stringResource(R.string.ai_stats_badge_search)
+                    AiUsageType.CARD_RECOGNITION -> stringResource(R.string.ai_stats_badge_recognition)
+                }
+                val badgeColor = when (log.type) {
+                    AiUsageType.SEARCH -> MaterialTheme.colorScheme.primaryContainer
+                    AiUsageType.CARD_RECOGNITION -> MaterialTheme.colorScheme.tertiaryContainer
+                }
+                val badgeContentColor = when (log.type) {
+                    AiUsageType.SEARCH -> MaterialTheme.colorScheme.onPrimaryContainer
+                    AiUsageType.CARD_RECOGNITION -> MaterialTheme.colorScheme.onTertiaryContainer
+                }
+                val badgeIcon = when (log.type) {
+                    AiUsageType.SEARCH -> Icons.Rounded.Search
+                    AiUsageType.CARD_RECOGNITION -> Icons.Rounded.CropFree
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = badgeColor,
+                    contentColor = badgeContentColor
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = badgeIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = OnestFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                // Provider badge
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ) {
+                    Text(
+                        text = log.provider.name.lowercase().replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = OnestFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                // Timestamp
+                Text(
+                    text = formatLogTimestamp(log.timestamp),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = OnestFamily,
+                        fontSize = 12.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Query / Details title
+            if (!log.queryOrDetails.isNullOrBlank()) {
+                Text(
+                    text = if (log.type == AiUsageType.SEARCH) "«${log.queryOrDetails}»" else log.queryOrDetails,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = OnestFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = if (isItemExpanded) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+            }
+
+            // Model name
+            Text(
+                text = AiSettingsHelper.getModelDisplayName(log.model),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Token breakdown row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                // In Tokens
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "In: ",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = formatTokenCount(log.promptTokens),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = OnestFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                // Out Tokens
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Out: ",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = formatTokenCount(log.candidateTokens),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = OnestFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                // Total Tokens
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                    contentColor = MaterialTheme.colorScheme.primary
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${formatTokenCount(log.totalTokens)} токенов",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = OnestFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp
+                            )
+                        )
+                    }
+                }
+            }
+
+            // Expanded details
+            AnimatedVisibility(
+                visible = isItemExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                ) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                        thickness = 0.8.dp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    val fullDateFormat = remember {
+                        java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault())
+                    }
+                    Text(
+                        text = "Точное время: ${fullDateFormat.format(java.util.Date(log.timestamp))}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Модель ID: ${log.model}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val tokenNumberFormat = java.text.NumberFormat.getInstance()
+
+private fun formatTokenCount(count: Long): String = tokenNumberFormat.format(count)
+
+private fun formatLogTimestamp(timestamp: Long): String {
+    val date = java.util.Date(timestamp)
+    val isToday = android.text.format.DateUtils.isToday(timestamp)
+    return if (isToday) {
+        val timeFormat = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+        "Сегодня, ${timeFormat.format(date)}"
+    } else {
+        val dateTimeFormat = java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault())
+        dateTimeFormat.format(date)
     }
 }

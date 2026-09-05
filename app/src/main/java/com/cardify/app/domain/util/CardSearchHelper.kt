@@ -2,6 +2,8 @@ package com.cardify.app.domain.util
 
 import android.util.LruCache
 import com.cardify.app.data.local.AiSettingsHelper
+import com.cardify.app.data.local.AiUsageTracker
+import com.cardify.app.data.local.AiUsageType
 import com.cardify.app.domain.model.LoyaltyCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -826,6 +828,24 @@ object CardSearchHelper {
 
                 val cleanJson = text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
                 val resultArray = JSONArray(cleanJson)
+
+                // Track AI search token usage
+                try {
+                    val usageMetadata = root.optJSONObject("usageMetadata")
+                    val pTokens = usageMetadata?.optLong("promptTokenCount") ?: 0L
+                    val cTokens = usageMetadata?.optLong("candidatesTokenCount") ?: 0L
+                    val tTokens = usageMetadata?.optLong("totalTokenCount") ?: (pTokens + cTokens)
+
+                    AiUsageTracker.recordUsage(
+                        type = AiUsageType.SEARCH,
+                        model = model,
+                        provider = AiSettingsHelper.selectedProvider.value,
+                        promptTokens = if (pTokens > 0L) pTokens else (prompt.length / 4).coerceAtLeast(1).toLong(),
+                        candidateTokens = if (cTokens > 0L) cTokens else (text.length / 4).coerceAtLeast(1).toLong(),
+                        totalTokens = if (tTokens > 0L) tTokens else ((prompt.length + text.length) / 4).coerceAtLeast(2).toLong(),
+                        queryOrDetails = query
+                    )
+                } catch (_: Exception) { }
                 val map = mutableMapOf<Long, String>()
                 val fallbackReason = if (isRu) "ИИ совпадение" else "AI match"
                 for (i in 0 until resultArray.length()) {

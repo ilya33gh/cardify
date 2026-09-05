@@ -9,6 +9,7 @@ import com.cardify.app.data.repository.CardRepository
 import com.cardify.app.data.repository.CategoryRepository
 
 import com.cardify.app.data.local.AiSettingsHelper
+import com.cardify.app.data.local.AiUsageTracker
 import com.cardify.app.data.local.CardTrackingPreference
 import com.cardify.app.data.local.SecurityHelper
 import com.cardify.app.ui.components.HapticPreference
@@ -26,6 +27,7 @@ class CardifyApp : Application() {
         ThemeHelper.init(this)
         SecurityHelper.init(this)
         AiSettingsHelper.init(this)
+        AiUsageTracker.init(this)
         HapticPreference.init(this)
         CardTrackingPreference.init(this)
     }

@@ -20,6 +20,7 @@ import com.cardify.app.ui.components.HapticPreference
 
 import com.cardify.app.data.local.AiProvider
 import com.cardify.app.data.local.AiSettingsHelper
+import com.cardify.app.data.local.AiUsageTracker
 
 import com.cardify.app.data.local.CardTrackingPreference
 
@@ -250,6 +251,13 @@ class SettingsViewModel(
 
     fun clearAiTestResult() {
         _aiTestConnectionResult.value = null
+    }
+
+    val aiStats = AiUsageTracker.stats
+    val aiLogs = AiUsageTracker.logs
+
+    fun clearAiStats(context: Context? = null) {
+        AiUsageTracker.clearStats(context)
     }
 
     fun addCategory(name: String, colorHex: String, iconName: String) {
