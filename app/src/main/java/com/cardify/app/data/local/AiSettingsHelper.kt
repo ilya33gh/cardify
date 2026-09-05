@@ -35,7 +35,7 @@ object AiSettingsHelper {
     private const val KEY_GEMINI_MODEL = "gemini_model"
     private const val KEY_CACHED_MODELS = "cached_gemini_models"
 
-    const val DEFAULT_GEMINI_MODEL = "gemini-3.7-flash"
+    const val DEFAULT_GEMINI_MODEL = "gemini-2.0-flash"
 
     data class AiModelInfo(
         val id: String,
@@ -44,9 +44,7 @@ object AiSettingsHelper {
     )
 
     val DEFAULT_MODELS = listOf(
-        AiModelInfo("gemini-3.7-flash", "Gemini 3.7 Flash", isRecommended = true),
-        AiModelInfo("gemini-2.5-flash", "Gemini 2.5 Flash"),
-        AiModelInfo("gemini-2.0-flash", "Gemini 2.0 Flash"),
+        AiModelInfo("gemini-2.0-flash", "Gemini 2.0 Flash", isRecommended = true),
         AiModelInfo("gemini-2.0-flash-lite", "Gemini 2.0 Flash Lite"),
         AiModelInfo("gemini-1.5-flash", "Gemini 1.5 Flash"),
         AiModelInfo("gemini-1.5-pro", "Gemini 1.5 Pro")
@@ -76,10 +74,6 @@ object AiSettingsHelper {
         val found = _availableModels.value.find { it.id == modelId }
         if (found != null) return found.displayName
         return when (modelId) {
-            "gemini-3.7-flash" -> "Gemini 3.7 Flash"
-            "gemini-3.8-flash" -> "Gemini 3.8 Flash"
-            "gemini-2.5-flash" -> "Gemini 2.5 Flash"
-            "gemini-2.5-pro" -> "Gemini 2.5 Pro"
             "gemini-2.0-flash" -> "Gemini 2.0 Flash"
             "gemini-2.0-flash-lite" -> "Gemini 2.0 Flash Lite"
             "gemini-1.5-flash" -> "Gemini 1.5 Flash"
@@ -103,7 +97,14 @@ object AiSettingsHelper {
         _apiKey.value = prefs.getString(KEY_GEMINI_API_KEY, "") ?: ""
 
         val savedModel = prefs.getString(KEY_GEMINI_MODEL, DEFAULT_GEMINI_MODEL) ?: DEFAULT_GEMINI_MODEL
-        _selectedModel.value = if (savedModel.startsWith("gemini-1.0") || savedModel == "gemini-pro") {
+        _selectedModel.value = if (
+            savedModel.startsWith("gemini-1.0") ||
+            savedModel == "gemini-pro" ||
+            savedModel.contains("3.7") ||
+            savedModel.contains("3.8") ||
+            savedModel.contains("3.5") ||
+            savedModel.contains("2.5")
+        ) {
             DEFAULT_GEMINI_MODEL
         } else {
             savedModel
@@ -187,17 +188,13 @@ object AiSettingsHelper {
 
     private fun isRecommendedModel(id: String): Boolean {
         val lower = id.lowercase()
-        return lower == "gemini-3.7-flash" || (lower.contains("3.7") && lower.contains("flash"))
+        return lower == "gemini-2.0-flash" || (lower.contains("2.0") && lower.contains("flash") && !lower.contains("lite"))
     }
 
     private fun getModelPriority(id: String): Int {
         val lower = id.lowercase()
         var score = 0
         when {
-            lower.contains("3.8") -> score += 3800
-            lower.contains("3.7") -> score += 3700
-            lower.contains("3.0") || lower.contains("gemini-3") -> score += 3000
-            lower.contains("2.5") -> score += 2500
             lower.contains("2.0") -> score += 2000
             lower.contains("1.5") -> score += 1500
             else -> score += 1000
@@ -258,7 +255,7 @@ object AiSettingsHelper {
         val hasRecommended = filtered.any { it.isRecommended }
         val finalList = if (!hasRecommended && filtered.isNotEmpty()) {
             filtered.map {
-                if (it.id.contains("3.7")) it.copy(isRecommended = true) else it
+                if (it.id.contains("2.0") && it.id.contains("flash")) it.copy(isRecommended = true) else it
             }
         } else {
             filtered

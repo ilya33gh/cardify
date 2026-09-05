@@ -7,7 +7,7 @@
     <string name="ai_search_mode">AI Search</string>
     <string name="ai_search_button">AI Search</string>
     <string name="ai_search_placeholder">Smart search (e.g. "groceries", brand)…</string>
-    <string name="ai_search_empty_hint">Smart search understands categories, store slang, and goods ("groceries", "pharmacy", "clothes")</string>
+    <string name="ai_search_empty_hint">Search by categories, goods, and store names</string>
     <string name="ai_search_find_with_ai">Search with AI</string>
     <string name="ai_search_active_badge">AI search active</string>
     <string name="ai_search_chip_groceries">Groceries</string>

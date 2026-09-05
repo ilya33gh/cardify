@@ -448,131 +448,121 @@ fun SearchScreen(
 
                 when {
                     query.isEmpty() -> {
-                        // Empty query prompt state
-                        Column(
+                        // Empty query prompt state - Static layout so emblems stay in the EXACT same place
+                        Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(32.dp)
+                                .padding(horizontal = 32.dp)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null
                                 ) {
                                     deactivateSearch()
                                 },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                            contentAlignment = Alignment.Center
                         ) {
-                            AnimatedContent(
-                                targetState = effectiveAiActive,
-                                transitionSpec = {
-                                    (fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
-                                            scaleIn(initialScale = 0.92f, animationSpec = tween(200, easing = FastOutSlowInEasing)))
-                                        .togetherWith(
-                                            fadeOut(animationSpec = tween(150, easing = FastOutSlowInEasing)) +
-                                                    scaleOut(targetScale = 0.92f, animationSpec = tween(150, easing = FastOutSlowInEasing))
-                                        )
-                                },
-                                label = "emptyPromptTransition"
-                            ) { isAi ->
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                // Emblem badge (fixed 80dp in exact same position)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (effectiveAiActive) {
+                                        MaterialTheme.colorScheme.tertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                    },
+                                    contentColor = if (effectiveAiActive) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    },
+                                    modifier = Modifier.size(80.dp)
                                 ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (isAi) {
-                                            MaterialTheme.colorScheme.tertiaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                                        },
-                                        contentColor = if (isAi) {
-                                            MaterialTheme.colorScheme.onTertiaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.primary
-                                        },
-                                        modifier = Modifier.size(80.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (effectiveAiActive) {
+                                                Icons.Rounded.AutoAwesome
+                                            } else {
+                                                Icons.AutoMirrored.Rounded.ManageSearch
+                                            },
+                                            contentDescription = null,
+                                            tint = if (effectiveAiActive) {
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                            modifier = Modifier.size(44.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(18.dp))
+
+                                Text(
+                                    text = if (effectiveAiActive) {
+                                        stringResource(R.string.ai_search_button)
+                                    } else {
+                                        stringResource(R.string.search_prompt_title)
+                                    },
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = OnestFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 20.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center
+                                )
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                Text(
+                                    text = if (effectiveAiActive) {
+                                        stringResource(R.string.ai_search_empty_hint)
+                                    } else {
+                                        stringResource(R.string.search_prompt_subtitle)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = OnestFamily,
+                                        fontSize = 15.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+
+                                // Fixed height container for button so emblem and texts never jump/shift position
+                                Box(
+                                    modifier = Modifier
+                                        .height(68.dp)
+                                        .fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isAiFeatureAvailable && !effectiveAiActive) {
+                                        Button(
+                                            onClick = {
+                                                hapticHelper.performClick()
+                                                isAiSearchActive = true
+                                            },
+                                            shape = CircleShape,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                            )
+                                        ) {
                                             Icon(
-                                                imageVector = if (isAi) {
-                                                    Icons.Rounded.AutoAwesome
-                                                } else {
-                                                    Icons.AutoMirrored.Rounded.ManageSearch
-                                                },
+                                                imageVector = Icons.Rounded.AutoAwesome,
                                                 contentDescription = null,
-                                                tint = if (isAi) {
-                                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.primary
-                                                },
-                                                modifier = Modifier.size(44.dp)
+                                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = stringResource(R.string.ai_search_button),
+                                                fontFamily = OnestFamily,
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
-                                    }
-                                    Spacer(modifier = Modifier.height(18.dp))
-                                    Text(
-                                        text = if (isAi) {
-                                            stringResource(R.string.ai_search_button)
-                                        } else {
-                                            stringResource(R.string.search_prompt_title)
-                                        },
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontFamily = OnestFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 20.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = if (isAi) {
-                                            stringResource(R.string.ai_search_empty_hint)
-                                        } else {
-                                            stringResource(R.string.search_prompt_subtitle)
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = OnestFamily,
-                                            fontSize = 15.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-
-                            AnimatedVisibility(
-                                visible = isAiFeatureAvailable && !effectiveAiActive,
-                                enter = fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
-                                        expandVertically(animationSpec = tween(200, easing = FastOutSlowInEasing)),
-                                exit = fadeOut(animationSpec = tween(150, easing = FastOutSlowInEasing)) +
-                                        shrinkVertically(animationSpec = tween(150, easing = FastOutSlowInEasing))
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    Button(
-                                        onClick = {
-                                            hapticHelper.performClick()
-                                            isAiSearchActive = true
-                                        },
-                                        shape = CircleShape,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                                        )
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = stringResource(R.string.ai_search_button),
-                                            fontFamily = OnestFamily,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
                                     }
                                 }
                             }

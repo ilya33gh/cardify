@@ -621,6 +621,7 @@ object CardSearchHelper {
         val apiKey = AiSettingsHelper.apiKey.value.trim()
         if (apiKey.isBlank()) return@withContext emptyMap()
         val model = AiSettingsHelper.selectedModel.value.ifBlank { AiSettingsHelper.DEFAULT_GEMINI_MODEL }
+        android.util.Log.d("CardSearchHelper", "queryGeminiSearch using model: $model for query: '$query'")
 
         try {
             val urlString = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
@@ -698,9 +699,12 @@ object CardSearchHelper {
                 }
                 map
             } else {
+                val errText = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                android.util.Log.w("CardSearchHelper", "queryGeminiSearch error: HTTP ${connection.responseCode}, model=$model, body=$errText")
                 emptyMap()
             }
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            android.util.Log.w("CardSearchHelper", "queryGeminiSearch exception for model=$model: ${e.message}")
             emptyMap()
         }
     }

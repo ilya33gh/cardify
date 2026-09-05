@@ -7,7 +7,7 @@
     <string name="ai_search_mode">ИИ поиск</string>
     <string name="ai_search_button">Поиск с ИИ</string>
     <string name="ai_search_placeholder">Умный поиск («Пятерка», «продукты»)…</string>
-    <string name="ai_search_empty_hint">Умный поиск понимает категории, разговорные названия («Пятерка», «Перек», «КБ») и товары («продукты», «лекарства», «одежда»)</string>
+    <string name="ai_search_empty_hint">Поиск по категориям, синонимам и товарам</string>
     <string name="ai_search_find_with_ai">Найти с помощью ИИ</string>
     <string name="ai_search_active_badge">ИИ поиск активен</string>
     <string name="ai_search_chip_groceries">Продукты</string>

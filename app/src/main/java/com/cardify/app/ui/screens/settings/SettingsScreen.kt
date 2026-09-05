@@ -1571,6 +1571,7 @@ fun SettingsScreen(
             onSelectModel = { model ->
                 viewModel.setAiModel(context, model)
                 viewModel.clearAiTestResult()
+                showAiModelBottomSheet = false
             }
         )
     }
