@@ -481,7 +481,7 @@ fun CardDetailSheet(
                                                 try {
                                                     context.startActivity(intent)
                                                 } catch (_: Throwable) {
-                                                    Toast.makeText(context, "Не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.unable_to_open_link), Toast.LENGTH_SHORT).show()
                                                 }
                                             },
                                             modifier = Modifier.size(40.dp)

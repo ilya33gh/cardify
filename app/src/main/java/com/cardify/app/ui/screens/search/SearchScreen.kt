@@ -328,7 +328,7 @@ fun SearchScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close / Clear",
+                        contentDescription = stringResource(R.string.cancel_action),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

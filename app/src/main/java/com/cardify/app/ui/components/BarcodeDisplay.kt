@@ -28,6 +28,9 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import com.cardify.app.ui.theme.CardNumberFontFamily
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.cardify.app.R
 
 @Composable
 fun BarcodeDisplay(
@@ -40,6 +43,7 @@ fun BarcodeDisplay(
     border: BorderStroke? = null,
     onClick: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
     var bitmap by remember(value, format) { mutableStateOf(BarcodeGenerator.getCachedBitmap(value, format)) }
     var errorMessage by remember(value, format) { mutableStateOf<String?>(null) }
     var isLoading by remember(value, format) { mutableStateOf(bitmap == null) }
@@ -58,7 +62,7 @@ fun BarcodeDisplay(
             bitmap = it
             isLoading = false
         }.onFailure { err ->
-            errorMessage = err.localizedMessage ?: "Ошибка генерации кода"
+            errorMessage = err.localizedMessage ?: context.getString(R.string.barcode_generation_error)
             isLoading = false
         }
     }
@@ -115,7 +119,7 @@ fun BarcodeDisplay(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = errorMessage ?: "Не удалось сгенерировать штрихкод",
+                            text = errorMessage ?: stringResource(R.string.barcode_generation_error),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium
                         )

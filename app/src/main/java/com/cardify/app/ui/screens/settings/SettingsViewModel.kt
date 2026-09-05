@@ -272,7 +272,7 @@ class SettingsViewModel(
         if (category.name.isBlank()) return
         viewModelScope.launch {
             categoryRepository.updateCategory(category)
-            setMessage("Категория «${category.name}» обновлена")
+            setMessage(R.string.category_updated_toast, listOf(category.name))
         }
     }
 
@@ -307,7 +307,7 @@ class SettingsViewModel(
             if (result.isSuccess) {
                 setMessage(R.string.export_success_toast, listOf(result.getOrNull() ?: 0))
             } else {
-                setMessage("Ошибка экспорта: ${result.exceptionOrNull()?.message}")
+                setMessage(R.string.export_error_toast, listOf(result.exceptionOrNull()?.message.orEmpty()))
             }
         }
     }
@@ -332,7 +332,7 @@ class SettingsViewModel(
                     setMessage(R.string.import_success_toast, listOf(summary.importedCount))
                 }
             } else {
-                setMessage("Ошибка импорта: ${result.exceptionOrNull()?.message}")
+                setMessage(R.string.import_error_toast, listOf(result.exceptionOrNull()?.message.orEmpty()))
             }
         }
     }
@@ -352,7 +352,7 @@ class SettingsViewModel(
                     setMessage(R.string.import_catima_success_toast, listOf(summary.importedCount))
                 }
             } else {
-                setMessage("Ошибка импорта Catima: ${result.exceptionOrNull()?.message}")
+                setMessage(R.string.import_catima_error_toast, listOf(result.exceptionOrNull()?.message.orEmpty()))
             }
         }
     }

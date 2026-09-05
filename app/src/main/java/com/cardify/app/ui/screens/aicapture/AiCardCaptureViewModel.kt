@@ -119,7 +119,8 @@ class AiCardCaptureViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _navigationEvents.emit(AiCaptureNavigationEvent.ShowToast("Не удалось загрузить фото"))
+                val isRu = java.util.Locale.getDefault().language == "ru"
+                _navigationEvents.emit(AiCaptureNavigationEvent.ShowToast(if (isRu) "Не удалось загрузить фото" else "Failed to load photo"))
             }
         }
     }
@@ -179,10 +180,11 @@ class AiCardCaptureViewModel(
 
     private fun startAnalysis() {
         val front = _uiState.value.frontBitmap
+        val isRu = java.util.Locale.getDefault().language == "ru"
         if (front == null) {
             _uiState.value = _uiState.value.copy(
                 step = AiCaptureStep.FRONT,
-                errorMessage = "Лицевая сторона не сфотографирована"
+                errorMessage = if (isRu) "Лицевая сторона не сфотографирована" else "Front side photo is missing"
             )
             return
         }
@@ -248,7 +250,7 @@ class AiCardCaptureViewModel(
                         _uiState.value = _uiState.value.copy(
                             isAnalyzing = false,
                             scannedBarcode = scannedBarcode,
-                            errorMessage = error.message ?: "Ошибка распознавания карты"
+                            errorMessage = error.message ?: (if (isRu) "Ошибка распознавания карты" else "Card recognition error")
                         )
                     }
                 )
@@ -257,7 +259,7 @@ class AiCardCaptureViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isAnalyzing = false,
-                    errorMessage = e.message ?: "Непредвиденная ошибка"
+                    errorMessage = e.message ?: (if (isRu) "Непредвиденная ошибка" else "Unexpected error")
                 )
             }
         }

@@ -153,9 +153,10 @@ object CardDeepLinkHelper {
         val fallbackCategory = uri.getQueryParameter("category")
 
         if (fallbackBarcode.isNotBlank() || fallbackTitle.isNotBlank()) {
+            val defaultTitle = if (java.util.Locale.getDefault().language == "ru") "Карта" else "Card"
             return listOf(
                 SharedCardPayload(
-                    title = fallbackTitle.ifBlank { "Карта" },
+                    title = fallbackTitle.ifBlank { defaultTitle },
                     barcodeValue = fallbackBarcode,
                     barcodeFormat = fallbackFormat,
                     colorHex = fallbackColor,
@@ -239,7 +240,8 @@ object CardDeepLinkHelper {
     }
 
     private fun parseCardFromJson(json: JSONObject): SharedCardPayload? {
-        val title = json.optString("t", "").ifBlank { json.optString("title", "Карта") }
+        val defaultTitle = if (java.util.Locale.getDefault().language == "ru") "Карта" else "Card"
+        val title = json.optString("t", "").ifBlank { json.optString("title", defaultTitle) }
         val barcode = json.optString("b", "").ifBlank { json.optString("barcode", "") }
         val format = json.optString("f", "").ifBlank { json.optString("format", "CODE_128") }
         val color = json.optString("c", "").ifBlank { json.optString("color", "blue") }

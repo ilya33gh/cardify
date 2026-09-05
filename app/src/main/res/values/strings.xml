@@ -6,7 +6,7 @@
     <string name="search_prompt_subtitle">Введите название магазина, номер или заметку</string>
     <string name="ai_search_mode">ИИ поиск</string>
     <string name="ai_search_button">Поиск с ИИ</string>
-    <string name="ai_search_placeholder">Умный поиск («Пятерка», «продукты»)…</string>
+    <string name="ai_search_placeholder">Smart Search</string>
     <string name="ai_search_empty_hint">Поиск по категориям, синонимам и товарам</string>
     <string name="ai_search_find_with_ai">Найти с помощью ИИ</string>
     <string name="ai_search_active_badge">ИИ поиск активен</string>
@@ -269,4 +269,26 @@
     <string name="card_additional_details">Дополнительные данные</string>
     <string name="card_call_action">Позвонить</string>
     <string name="card_open_website_action">Открыть сайт</string>
+
+    <!-- Additional localization strings -->
+    <string name="dynamic_color_unsupported">Доступно на Android 12+</string>
+    <string name="edit_category_title">Редактировать категорию</string>
+    <string name="delete_category_dialog_title">Удалить категорию?</string>
+    <string name="delete_category_dialog_desc">Вы действительно хотите удалить категорию «%1$s»? Все карты этой категории сохранятся в кошельке.</string>
+    <string name="no_cards_to_export">Нет карт для экспорта</string>
+    <string name="reorder_action">Изменить порядок</string>
+    <string name="back_action">Назад</string>
+    <string name="unable_to_open_link">Не удалось открыть ссылку</string>
+    <string name="barcode_generation_error">Не удалось сгенерировать штрихкод</string>
+    <string name="import_link_placeholder">https://... или cardify://...</string>
+    <string name="category_updated_toast">Категория «%1$s» обновлена</string>
+    <string name="export_error_toast">Ошибка экспорта: %1$s</string>
+    <string name="import_error_toast">Ошибка импорта: %1$s</string>
+    <string name="import_catima_error_toast">Ошибка импорта Catima: %1$s</string>
+    <string name="biometric_prompt_title">Разблокировка Cardify</string>
+    <string name="biometric_prompt_subtitle">Подтвердите личность для входа</string>
+    <string name="biometric_not_recognized">Не удалось распознать</string>
+    <string name="ai_capture_photo_load_error">Не удалось загрузить фото</string>
+    <string name="ai_capture_front_missing">Лицевая сторона не сфотографирована</string>
+    <string name="ai_capture_photo_capture_error">Ошибка съёмки</string>
 </resources>

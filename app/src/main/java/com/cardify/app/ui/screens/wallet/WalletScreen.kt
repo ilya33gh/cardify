@@ -156,7 +156,7 @@ fun WalletScreen(
             coroutineScope.launch {
                 val res = backupRepository?.exportSelectedToJson(uri, selectedCardIds.toList())
                 if (res?.isSuccess == true) {
-                    android.widget.Toast.makeText(context, "Экспортировано: ${res.getOrNull()}", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, context.getString(R.string.export_success_toast, res.getOrNull() ?: 0), android.widget.Toast.LENGTH_SHORT).show()
                     selectedCardIds.clear()
                     isSelectionActive = false
                 }

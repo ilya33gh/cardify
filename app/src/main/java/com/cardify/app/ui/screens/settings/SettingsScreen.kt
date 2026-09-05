@@ -282,7 +282,7 @@ fun SettingsScreen(
                                     text = if (isSupported)
                                         stringResource(R.string.dynamic_color_subtitle)
                                     else
-                                        "Доступно на Android 12+",
+                                        stringResource(R.string.dynamic_color_unsupported),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
@@ -1612,7 +1612,7 @@ fun SettingsScreen(
                         }
                         context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.export_dialog_title)))
                     } else {
-                        Toast.makeText(context, "Нет карт для экспорта", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.no_cards_to_export), Toast.LENGTH_SHORT).show()
                     }
                 }
             },
@@ -1794,7 +1794,7 @@ fun SettingsScreen(
             shape = RoundedCornerShape(24.dp),
             title = {
                 Text(
-                    text = "Редактировать категорию",
+                    text = stringResource(R.string.edit_category_title),
                     fontWeight = FontWeight.Black,
                     fontFamily = OnestFamily,
                     maxLines = 1,
@@ -1873,7 +1873,7 @@ fun SettingsScreen(
             shape = RoundedCornerShape(24.dp),
             title = {
                 Text(
-                    text = "Удалить категорию?",
+                    text = stringResource(R.string.delete_category_dialog_title),
                     fontWeight = FontWeight.Black,
                     fontFamily = OnestFamily,
                     maxLines = 1,
@@ -1882,7 +1882,7 @@ fun SettingsScreen(
             },
             text = {
                 Text(
-                    text = "Вы действительно хотите удалить категорию «${category.name}»? Все карты этой категории сохранятся в кошельке.",
+                    text = stringResource(R.string.delete_category_dialog_desc, category.name),
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -2181,7 +2181,7 @@ private fun M3SwipeableCategoryRow(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DragHandle,
-                        contentDescription = "Изменить порядок",
+                        contentDescription = stringResource(R.string.reorder_action),
                         tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp)
                     )
@@ -2224,7 +2224,7 @@ private fun M3SwipeableCategoryRow(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Изменить",
+                                contentDescription = stringResource(R.string.edit_action),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -2243,7 +2243,7 @@ private fun M3SwipeableCategoryRow(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Delete,
-                                contentDescription = "Удалить",
+                                contentDescription = stringResource(R.string.delete_action),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -2527,7 +2527,7 @@ private fun ImportFromLinkDialog(
                         rawInput = it
                         isError = false
                     },
-                    placeholder = { Text("https://... или cardify://...") },
+                    placeholder = { Text(stringResource(R.string.import_link_placeholder)) },
                     isError = isError,
                     supportingText = if (isError) {
                         { Text(stringResource(R.string.import_link_not_found), color = MaterialTheme.colorScheme.error) }

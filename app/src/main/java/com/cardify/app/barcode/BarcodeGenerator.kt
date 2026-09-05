@@ -50,8 +50,9 @@ object BarcodeGenerator {
         width: Int = 1000,
         height: Int = if (format.is2D) 1000 else 380
     ): Result<Bitmap> = withContext(Dispatchers.Default) {
+        val isRu = java.util.Locale.getDefault().language == "ru"
         if (content.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Содержимое кода не может быть пустым"))
+            return@withContext Result.failure(IllegalArgumentException(if (isRu) "Содержимое кода не может быть пустым" else "Barcode content cannot be empty"))
         }
 
         val key = cacheKey(content, format, width, height)
@@ -133,32 +134,33 @@ object BarcodeGenerator {
      * Returns null if valid, or a human-readable localized error message if invalid.
      */
     fun validateBarcode(content: String, format: BarcodeFormatEnum): String? {
+        val isRu = java.util.Locale.getDefault().language == "ru"
         val trimmed = content.trim()
         if (trimmed.isBlank()) {
-            return "Введите номер карты или штрихкод"
+            return if (isRu) "Введите номер карты или штрихкод" else "Enter card number or barcode"
         }
 
         // Format-specific length/content pre-validation for friendly user feedback
         when (format) {
             BarcodeFormatEnum.EAN_13 -> {
-                if (!trimmed.all { it.isDigit() }) return "Для формата EAN-13 разрешены только цифры"
-                if (trimmed.length !in 12..13) return "Для формата EAN-13 нужно ввести 12 или 13 цифр (введено: ${trimmed.length})"
+                if (!trimmed.all { it.isDigit() }) return if (isRu) "Для формата EAN-13 разрешены только цифры" else "Only digits allowed for EAN-13"
+                if (trimmed.length !in 12..13) return if (isRu) "Для формата EAN-13 нужно ввести 12 или 13 цифр (введено: ${trimmed.length})" else "EAN-13 requires 12 or 13 digits (entered: ${trimmed.length})"
             }
             BarcodeFormatEnum.EAN_8 -> {
-                if (!trimmed.all { it.isDigit() }) return "Для формата EAN-8 разрешены только цифры"
-                if (trimmed.length !in 7..8) return "Для формата EAN-8 нужно ввести 7 или 8 цифр (введено: ${trimmed.length})"
+                if (!trimmed.all { it.isDigit() }) return if (isRu) "Для формата EAN-8 разрешены только цифры" else "Only digits allowed for EAN-8"
+                if (trimmed.length !in 7..8) return if (isRu) "Для формата EAN-8 нужно ввести 7 или 8 цифр (введено: ${trimmed.length})" else "EAN-8 requires 7 or 8 digits (entered: ${trimmed.length})"
             }
             BarcodeFormatEnum.UPC_A -> {
-                if (!trimmed.all { it.isDigit() }) return "Для формата UPC-A разрешены только цифры"
-                if (trimmed.length !in 11..12) return "Для формата UPC-A нужно ввести 11 или 12 цифр (введено: ${trimmed.length})"
+                if (!trimmed.all { it.isDigit() }) return if (isRu) "Для формата UPC-A разрешены только цифры" else "Only digits allowed for UPC-A"
+                if (trimmed.length !in 11..12) return if (isRu) "Для формата UPC-A нужно ввести 11 или 12 цифр (введено: ${trimmed.length})" else "UPC-A requires 11 or 12 digits (entered: ${trimmed.length})"
             }
             BarcodeFormatEnum.UPC_E -> {
-                if (!trimmed.all { it.isDigit() }) return "Для формата UPC-E разрешены только цифры"
-                if (trimmed.length !in 7..8) return "Для формата UPC-E нужно ввести 7 или 8 цифр (введено: ${trimmed.length})"
+                if (!trimmed.all { it.isDigit() }) return if (isRu) "Для формата UPC-E разрешены только цифры" else "Only digits allowed for UPC-E"
+                if (trimmed.length !in 7..8) return if (isRu) "Для формата UPC-E нужно ввести 7 или 8 цифр (введено: ${trimmed.length})" else "UPC-E requires 7 or 8 digits (entered: ${trimmed.length})"
             }
             BarcodeFormatEnum.ITF -> {
-                if (!trimmed.all { it.isDigit() }) return "Для формата ITF разрешены только цифры"
-                if (trimmed.length % 2 != 0) return "Для формата ITF нужно чётное количество цифр (введено: ${trimmed.length})"
+                if (!trimmed.all { it.isDigit() }) return if (isRu) "Для формата ITF разрешены только цифры" else "Only digits allowed for ITF"
+                if (trimmed.length % 2 != 0) return if (isRu) "Для формата ITF нужно чётное количество цифр (введено: ${trimmed.length})" else "ITF requires an even number of digits (entered: ${trimmed.length})"
             }
             else -> {}
         }
@@ -176,21 +178,38 @@ object BarcodeGenerator {
             val writer = MultiFormatWriter()
             val matrix = writer.encode(trimmed, zxingFormat, 100, if (format.is2D) 100 else 40, hints)
             if (matrix.width <= 0 || matrix.height <= 0) {
-                "Не удалось сгенерировать штрихкод. Проверьте введенные данные."
+                if (isRu) "Не удалось сгенерировать штрихкод. Проверьте введенные данные." else "Failed to generate barcode. Please check entered data."
             } else {
                 null // Valid!
             }
         } catch (e: Exception) {
-            when (format) {
-                BarcodeFormatEnum.EAN_13 -> "Неверный номер карты: проверьте правильность введенных цифр"
-                BarcodeFormatEnum.EAN_8 -> "Неверный номер карты: проверьте правильность введенных цифр"
-                BarcodeFormatEnum.UPC_A -> "Неверный номер карты: проверьте правильность введенных цифр"
-                BarcodeFormatEnum.UPC_E -> "Неверный номер карты: проверьте правильность введенных цифр"
-                BarcodeFormatEnum.ITF -> "Неверный номер карты: проверьте чётность количества цифр"
-                BarcodeFormatEnum.CODABAR -> "Недопустимые символы для формата Codabar"
-                BarcodeFormatEnum.CODE_39 -> "Недопустимые символы для формата Code 39"
-                BarcodeFormatEnum.CODE_93 -> "Недопустимые символы для формата Code 93"
-                else -> "Не удалось создать штрихкод. Проверьте правильность номера карты"
+            if (isRu) {
+                when (format) {
+                    BarcodeFormatEnum.EAN_13 -> "Неверный номер карты: проверьте правильность введенных цифр"
+                    BarcodeFormatEnum.EAN_8 -> "Неверный номер карты: проверьте правильность введенных цифр"
+                    BarcodeFormatEnum.UPC_A -> "Неверный номер карты: проверьте правильность введенных цифр"
+                    BarcodeFormatEnum.UPC_E -> "Неверный номер карты: проверьте правильность введенных цифр"
+                    BarcodeFormatEnum.ITF -> "Неверный номер карты: проверьте чётность количества цифр"
+                    BarcodeFormatEnum.CODABAR -> "Недопустимые символы для формата Codabar"
+                    BarcodeFormatEnum.CODE_39 -> "Недопустимые символы для формата Code 39"
+                    BarcodeFormatEnum.CODE_93 -> "Недопустимые символы для формата Code 93"
+                    else -> "Не удалось создать штрихкод. Проверьте правильность номера карты"
+                }
+            } else {
+                when (format) {
+                    BarcodeFormatEnum.EAN_13, BarcodeFormatEnum.EAN_8, BarcodeFormatEnum.UPC_A, BarcodeFormatEnum.UPC_E ->
+                        "Invalid card number: check entered digits"
+                    BarcodeFormatEnum.ITF ->
+                        "Invalid card number: even number of digits required"
+                    BarcodeFormatEnum.CODABAR ->
+                        "Invalid characters for Codabar format"
+                    BarcodeFormatEnum.CODE_39 ->
+                        "Invalid characters for Code 39 format"
+                    BarcodeFormatEnum.CODE_93 ->
+                        "Invalid characters for Code 93 format"
+                    else ->
+                        "Failed to generate barcode. Please check card number"
+                }
             }
         }
     }

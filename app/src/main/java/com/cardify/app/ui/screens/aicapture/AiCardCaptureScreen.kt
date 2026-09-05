@@ -491,7 +491,7 @@ fun AiCardCaptureScreen(
 
                                 override fun onError(exception: ImageCaptureException) {
                                     exception.printStackTrace()
-                                    Toast.makeText(context, "Ошибка съёмки", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.ai_capture_photo_capture_error), Toast.LENGTH_SHORT).show()
                                 }
                             })
                         }

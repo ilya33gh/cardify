@@ -6,7 +6,7 @@
     <string name="search_prompt_subtitle">Enter store title, barcode number or note</string>
     <string name="ai_search_mode">AI Search</string>
     <string name="ai_search_button">AI Search</string>
-    <string name="ai_search_placeholder">Smart search (e.g. "groceries", brand)…</string>
+    <string name="ai_search_placeholder">Smart Search</string>
     <string name="ai_search_empty_hint">Search by categories, goods, and store names</string>
     <string name="ai_search_find_with_ai">Search with AI</string>
     <string name="ai_search_active_badge">AI search active</string>
@@ -269,4 +269,26 @@
     <string name="card_additional_details">Additional details</string>
     <string name="card_call_action">Call</string>
     <string name="card_open_website_action">Open website</string>
+
+    <!-- Additional localization strings -->
+    <string name="dynamic_color_unsupported">Available on Android 12+</string>
+    <string name="edit_category_title">Edit category</string>
+    <string name="delete_category_dialog_title">Delete category?</string>
+    <string name="delete_category_dialog_desc">Are you sure you want to delete category \"%1$s\"? All cards in this category will be preserved in your wallet.</string>
+    <string name="no_cards_to_export">No cards to export</string>
+    <string name="reorder_action">Reorder</string>
+    <string name="back_action">Back</string>
+    <string name="unable_to_open_link">Unable to open link</string>
+    <string name="barcode_generation_error">Failed to generate barcode</string>
+    <string name="import_link_placeholder">https://... or cardify://...</string>
+    <string name="category_updated_toast">Category \"%1$s\" updated</string>
+    <string name="export_error_toast">Export error: %1$s</string>
+    <string name="import_error_toast">Import error: %1$s</string>
+    <string name="import_catima_error_toast">Catima import error: %1$s</string>
+    <string name="biometric_prompt_title">Unlock Cardify</string>
+    <string name="biometric_prompt_subtitle">Confirm identity to unlock</string>
+    <string name="biometric_not_recognized">Not recognized</string>
+    <string name="ai_capture_photo_load_error">Failed to load photo</string>
+    <string name="ai_capture_front_missing">Front side photo is missing</string>
+    <string name="ai_capture_photo_capture_error">Capture error</string>
 </resources>

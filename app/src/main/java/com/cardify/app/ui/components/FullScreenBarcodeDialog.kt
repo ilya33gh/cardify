@@ -112,7 +112,7 @@ fun FullScreenBarcodeDialog(
             bitmap = it
             isLoading = false
         }.onFailure {
-            errorMessage = it.localizedMessage ?: "Ошибка генерации"
+            errorMessage = it.localizedMessage ?: context.getString(R.string.barcode_generation_error)
             isLoading = false
         }
     }
@@ -306,7 +306,7 @@ fun FullScreenBarcodeDialog(
                         }
                     } else {
                         Text(
-                            text = errorMessage ?: "Ошибка генерации",
+                            text = errorMessage ?: stringResource(R.string.barcode_generation_error),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium
                         )

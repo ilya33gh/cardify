@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cardify.app.barcode.BarcodeScannerHelper
 import com.cardify.app.barcode.ScannedBarcodeResult
+import com.cardify.app.R
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -71,7 +72,7 @@ class CameraScannerViewModel : ViewModel() {
                 )
             } else {
                 _navigationEvents.emit(
-                    ScannerNavigationEvent.ShowToast("Штрихкод на изображении не обнаружен")
+                    ScannerNavigationEvent.ShowToast(context.getString(R.string.barcode_not_found_toast))
                 )
             }
         }

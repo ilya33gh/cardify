@@ -6,6 +6,7 @@ import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.cardify.app.R
 
 sealed interface BiometricResult {
     data object Success : BiometricResult
@@ -22,14 +23,16 @@ class BiometricPromptManager(private val activity: FragmentActivity) {
     }
 
     fun showBiometricPrompt(
-        title: String = "Разблокировка Cardify",
-        subtitle: String = "Подтвердите личность для входа",
+        title: String? = null,
+        subtitle: String? = null,
         onResult: (BiometricResult) -> Unit
     ) {
+        val resolvedTitle = title ?: activity.getString(R.string.biometric_prompt_title)
+        val resolvedSubtitle = subtitle ?: activity.getString(R.string.biometric_prompt_subtitle)
         val executor = ContextCompat.getMainExecutor(activity)
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title)
-            .setSubtitle(subtitle)
+            .setTitle(resolvedTitle)
+            .setSubtitle(resolvedSubtitle)
             .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
             .build()
 
@@ -46,7 +49,7 @@ class BiometricPromptManager(private val activity: FragmentActivity) {
 
             override fun onAuthenticationFailed() {
                 super.onAuthenticationFailed()
-                onResult(BiometricResult.Error("Не удалось распознать"))
+                onResult(BiometricResult.Error(activity.getString(R.string.biometric_not_recognized)))
             }
         })
 

@@ -62,35 +62,36 @@ object CardSearchHelper {
             return null
         }
 
+        val isRu = java.util.Locale.getDefault().language == "ru"
         if (card.categoryName?.contains(trimmed, ignoreCase = true) == true) {
-            return "Категория: ${card.categoryName}"
+            return if (isRu) "Категория: ${card.categoryName}" else "Category: ${card.categoryName}"
         }
         if (card.notes.contains(trimmed, ignoreCase = true)) {
             val snippet = card.notes.take(30) + if (card.notes.length > 30) "…" else ""
-            return "Заметка: $snippet"
+            return if (isRu) "Заметка: $snippet" else "Note: $snippet"
         }
         if (card.expiryDate?.contains(trimmed, ignoreCase = true) == true) {
-            return "Срок действия: ${card.expiryDate}"
+            return if (isRu) "Срок действия: ${card.expiryDate}" else "Expiry: ${card.expiryDate}"
         }
         if (card.supportPhone?.contains(trimmed, ignoreCase = true) == true) {
-            return "Поддержка: ${card.supportPhone}"
+            return if (isRu) "Поддержка: ${card.supportPhone}" else "Support: ${card.supportPhone}"
         }
         if (card.linkedPhone?.contains(trimmed, ignoreCase = true) == true) {
-            return "Привязанный телефон: ${card.linkedPhone}"
+            return if (isRu) "Привязанный телефон: ${card.linkedPhone}" else "Linked phone: ${card.linkedPhone}"
         }
         if (card.website?.contains(trimmed, ignoreCase = true) == true) {
-            return "Сайт: ${card.website}"
+            return if (isRu) "Сайт: ${card.website}" else "Website: ${card.website}"
         }
 
         val queryDigits = trimmed.filter { it.isDigit() }
         if (queryDigits.length >= 3) {
             val supportDigits = card.supportPhone?.filter { it.isDigit() }.orEmpty()
             if (supportDigits.contains(queryDigits)) {
-                return "Поддержка: ${card.supportPhone}"
+                return if (isRu) "Поддержка: ${card.supportPhone}" else "Support: ${card.supportPhone}"
             }
             val linkedDigits = card.linkedPhone?.filter { it.isDigit() }.orEmpty()
             if (linkedDigits.contains(queryDigits)) {
-                return "Привязанный телефон: ${card.linkedPhone}"
+                return if (isRu) "Привязанный телефон: ${card.linkedPhone}" else "Linked phone: ${card.linkedPhone}"
             }
         }
 
@@ -614,10 +615,11 @@ object CardSearchHelper {
 
                     if (queryMatchesAlias) {
                         val score = 900 + (if (card.isFavorite) 30 else 0)
+                        val isRu = java.util.Locale.getDefault().language == "ru"
                         results.add(
                             SearchMatchResult(
                                 card = card,
-                                matchReason = "Синоним: $canonicalName",
+                                matchReason = if (isRu) "Синоним: $canonicalName" else "Synonym: $canonicalName",
                                 isAiMatch = true,
                                 score = score
                             )
