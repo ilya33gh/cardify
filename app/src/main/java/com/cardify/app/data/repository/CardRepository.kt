@@ -118,7 +118,11 @@ class CardRepository(
                     colorHex = payload.colorHex,
                     notes = payload.notes ?: "",
                     categoryId = matchedCat?.id,
-                    categoryName = matchedCat?.name
+                    categoryName = matchedCat?.name,
+                    expiryDate = payload.expiryDate,
+                    supportPhone = payload.supportPhone,
+                    linkedPhone = payload.linkedPhone,
+                    website = payload.website
                 )
                 saveCard(card)
                 com.cardify.app.barcode.BarcodeGenerator.preloadBarcode(card.barcodeValue, card.barcodeFormat)

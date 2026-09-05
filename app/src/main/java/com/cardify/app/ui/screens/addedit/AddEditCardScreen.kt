@@ -17,12 +17,14 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -283,6 +285,10 @@ private fun CardFormInputs(
     val titleRequester = remember { BringIntoViewRequester() }
     val barcodeRequester = remember { BringIntoViewRequester() }
     val notesRequester = remember { BringIntoViewRequester() }
+    val expiryRequester = remember { BringIntoViewRequester() }
+    val supportPhoneRequester = remember { BringIntoViewRequester() }
+    val linkedPhoneRequester = remember { BringIntoViewRequester() }
+    val websiteRequester = remember { BringIntoViewRequester() }
 
     // Card Title Field
     OutlinedTextField(
@@ -458,6 +464,154 @@ private fun CardFormInputs(
                     coroutineScope.launch {
                         delay(120)
                         notesRequester.bringIntoView()
+                    }
+                }
+            }
+    )
+
+    // Additional Details Section Title
+    Spacer(modifier = Modifier.height(4.dp))
+    Text(
+        text = stringResource(R.string.card_additional_details),
+        style = MaterialTheme.typography.titleMedium.copy(
+            fontFamily = ManropeFamily,
+            fontWeight = FontWeight.Bold
+        ),
+        color = MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        softWrap = false
+    )
+
+    // Expiry Date Field (always filled manually by user, with optional DatePicker dialog)
+    val context = LocalContext.current
+    val calendar = remember { java.util.Calendar.getInstance() }
+    val datePickerDialog = remember(context) {
+        android.app.DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                val formatted = String.format("%02d.%02d.%04d", dayOfMonth, month + 1, year)
+                viewModel.onExpiryDateChanged(formatted)
+            },
+            calendar.get(java.util.Calendar.YEAR),
+            calendar.get(java.util.Calendar.MONTH),
+            calendar.get(java.util.Calendar.DAY_OF_MONTH)
+        )
+    }
+
+    OutlinedTextField(
+        value = uiState.expiryDate,
+        onValueChange = { viewModel.onExpiryDateChanged(it) },
+        label = { Text(stringResource(R.string.card_expiry_label)) },
+        placeholder = {
+            Text(
+                stringResource(R.string.card_expiry_placeholder),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansFlexSlantedHint)
+            )
+        },
+        leadingIcon = { Icon(Icons.Rounded.CalendarToday, contentDescription = null) },
+        trailingIcon = {
+            IconButton(onClick = { datePickerDialog.show() }) {
+                Icon(
+                    imageVector = Icons.Rounded.CalendarMonth,
+                    contentDescription = stringResource(R.string.card_expiry_label),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        },
+        singleLine = true,
+        shape = ExpressiveButtonShape,
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(expiryRequester)
+            .onFocusEvent { focusState ->
+                if (focusState.isFocused) {
+                    coroutineScope.launch {
+                        delay(120)
+                        expiryRequester.bringIntoView()
+                    }
+                }
+            }
+    )
+
+    // Support Phone Field
+    OutlinedTextField(
+        value = uiState.supportPhone,
+        onValueChange = { viewModel.onSupportPhoneChanged(it) },
+        label = { Text(stringResource(R.string.card_support_phone_label)) },
+        placeholder = {
+            Text(
+                stringResource(R.string.card_support_phone_placeholder),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansFlexSlantedHint)
+            )
+        },
+        leadingIcon = { Icon(Icons.Rounded.SupportAgent, contentDescription = null) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        singleLine = true,
+        shape = ExpressiveButtonShape,
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(supportPhoneRequester)
+            .onFocusEvent { focusState ->
+                if (focusState.isFocused) {
+                    coroutineScope.launch {
+                        delay(120)
+                        supportPhoneRequester.bringIntoView()
+                    }
+                }
+            }
+    )
+
+    // Linked Phone Field
+    OutlinedTextField(
+        value = uiState.linkedPhone,
+        onValueChange = { viewModel.onLinkedPhoneChanged(it) },
+        label = { Text(stringResource(R.string.card_linked_phone_label)) },
+        placeholder = {
+            Text(
+                stringResource(R.string.card_linked_phone_placeholder),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansFlexSlantedHint)
+            )
+        },
+        leadingIcon = { Icon(Icons.Rounded.Smartphone, contentDescription = null) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        singleLine = true,
+        shape = ExpressiveButtonShape,
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(linkedPhoneRequester)
+            .onFocusEvent { focusState ->
+                if (focusState.isFocused) {
+                    coroutineScope.launch {
+                        delay(120)
+                        linkedPhoneRequester.bringIntoView()
+                    }
+                }
+            }
+    )
+
+    // Store Website Field
+    OutlinedTextField(
+        value = uiState.website,
+        onValueChange = { viewModel.onWebsiteChanged(it) },
+        label = { Text(stringResource(R.string.card_website_label)) },
+        placeholder = {
+            Text(
+                stringResource(R.string.card_website_placeholder),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansFlexSlantedHint)
+            )
+        },
+        leadingIcon = { Icon(Icons.Rounded.Language, contentDescription = null) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        singleLine = true,
+        shape = ExpressiveButtonShape,
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(websiteRequester)
+            .onFocusEvent { focusState ->
+                if (focusState.isFocused) {
+                    coroutineScope.launch {
+                        delay(120)
+                        websiteRequester.bringIntoView()
                     }
                 }
             }

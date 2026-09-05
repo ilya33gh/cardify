@@ -240,4 +240,17 @@
     <string name="scanner_hint_align_barcode">Point camera at barcode or QR code</string>
     <string name="scanner_barcode_detected">Barcode detected</string>
     <string name="scanner_qr_detected">QR code detected</string>
+
+    <!-- Additional card fields -->
+    <string name="card_expiry_label">Expiry date</string>
+    <string name="card_expiry_placeholder">MM/YY or DD.MM.YYYY</string>
+    <string name="card_support_phone_label">Support phone</string>
+    <string name="card_support_phone_placeholder">+1 800 000-0000</string>
+    <string name="card_linked_phone_label">Linked phone</string>
+    <string name="card_linked_phone_placeholder">+1 555 000-0000</string>
+    <string name="card_website_label">Store website</string>
+    <string name="card_website_placeholder">example.com</string>
+    <string name="card_additional_details">Additional details</string>
+    <string name="card_call_action">Call</string>
+    <string name="card_open_website_action">Open website</string>
 </resources>

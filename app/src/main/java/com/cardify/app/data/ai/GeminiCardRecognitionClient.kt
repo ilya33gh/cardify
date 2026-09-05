@@ -154,8 +154,15 @@ Extract the following information in strictly valid JSON format:
   "categoryName": "The most appropriate category name for this business. $categoryContext",
   "colorHex": "The dominant brand/card color identifier chosen from this palette: [$supportedColors], or a hex color string like '#E53935' representing the brand's primary color.",
   "cardNumber": "Card number or account identifier printed on the card as visible text (e.g. '7789 0123 4567'), or null. (Do not guess barcodes)",
-  "notes": "Card type, loyalty tier, or program name (e.g. 'Выручай-карта', 'Клубная карта', 'Карта №1', 'Gold', 'Бонусная программа'), or null"
+  "notes": "Card type, loyalty tier, or program name (e.g. 'Выручай-карта', 'Клубная карта', 'Карта №1', 'Gold', 'Бонусная программа'), or null",
+  "supportPhone": "Customer support phone or hotline printed on the card (e.g. '8 800 200 00 00', '+7 495 123 45 67'). STRICT RULE: Only output if clearly and visibly printed on the card and you are 100% certain. Otherwise null.",
+  "linkedPhone": "Customer personal phone number explicitly printed on the card (if any). STRICT RULE: Only output if clearly printed as the customer's phone number and you are 100% certain. Otherwise null.",
+  "website": "Official website of the store or brand (e.g. '5ka.ru', 'magnit.ru', 'sportmaster.ru'). STRICT RULE: Only output if clearly printed on the card or you are 100% certain of the official domain. Otherwise null."
 }
+
+CRITICAL RULES:
+- Never attempt to guess or extract card expiration dates. Expiration dates are strictly filled manually by the user.
+- For supportPhone, linkedPhone, and website, only output them if you are 100% confident in their accuracy. If uncertain, leave as null.
 
 Output strictly valid JSON with these fields.
 """.trimIndent()
@@ -185,6 +192,9 @@ Output strictly valid JSON with these fields.
             val rawColor = resultJson.optString("colorHex").cleanValue()
             val cardNumber = resultJson.optString("cardNumber").cleanValue()
             val notes = resultJson.optString("notes").cleanValue()
+            val supportPhone = resultJson.optString("supportPhone").cleanValue()
+            val linkedPhone = resultJson.optString("linkedPhone").cleanValue()
+            val website = resultJson.optString("website").cleanValue()
 
             // Normalize color to CardColorPalette option
             val normalizedColor = normalizeColor(rawColor)
@@ -196,6 +206,9 @@ Output strictly valid JSON with these fields.
                     colorHex = normalizedColor,
                     cardNumber = cardNumber,
                     notes = notes,
+                    supportPhone = supportPhone,
+                    linkedPhone = linkedPhone,
+                    website = website,
                     rawJson = cleanedJsonText
                 )
             )

@@ -68,7 +68,11 @@ class BackupRepository(
                     colorHex = payload.colorHex,
                     notes = payload.notes ?: "",
                     categoryId = matchedCat?.id,
-                    categoryName = matchedCat?.name
+                    categoryName = matchedCat?.name,
+                    expiryDate = payload.expiryDate,
+                    supportPhone = payload.supportPhone,
+                    linkedPhone = payload.linkedPhone,
+                    website = payload.website
                 )
                 cardDao.insertCard(card.toEntity())
                 com.cardify.app.barcode.BarcodeGenerator.preloadBarcode(card.barcodeValue, card.barcodeFormat)

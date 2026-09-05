@@ -17,7 +17,11 @@ data class SharedCardPayload(
     val barcodeFormat: String,
     val colorHex: String,
     val notes: String? = null,
-    val categoryName: String? = null
+    val categoryName: String? = null,
+    val expiryDate: String? = null,
+    val supportPhone: String? = null,
+    val linkedPhone: String? = null,
+    val website: String? = null
 )
 
 object CardDeepLinkHelper {
@@ -57,6 +61,18 @@ object CardDeepLinkHelper {
                 if (!card.categoryName.isNullOrBlank()) {
                     put("cat", card.categoryName)
                 }
+                if (!card.expiryDate.isNullOrBlank()) {
+                    put("exp", card.expiryDate)
+                }
+                if (!card.supportPhone.isNullOrBlank()) {
+                    put("sp", card.supportPhone)
+                }
+                if (!card.linkedPhone.isNullOrBlank()) {
+                    put("lp", card.linkedPhone)
+                }
+                if (!card.website.isNullOrBlank()) {
+                    put("w", card.website)
+                }
             }.toString()
         } else {
             val arr = org.json.JSONArray()
@@ -71,6 +87,18 @@ object CardDeepLinkHelper {
                     }
                     if (!card.categoryName.isNullOrBlank()) {
                         put("cat", card.categoryName)
+                    }
+                    if (!card.expiryDate.isNullOrBlank()) {
+                        put("exp", card.expiryDate)
+                    }
+                    if (!card.supportPhone.isNullOrBlank()) {
+                        put("sp", card.supportPhone)
+                    }
+                    if (!card.linkedPhone.isNullOrBlank()) {
+                        put("lp", card.linkedPhone)
+                    }
+                    if (!card.website.isNullOrBlank()) {
+                        put("w", card.website)
                     }
                 }
                 arr.put(obj)
@@ -217,6 +245,10 @@ object CardDeepLinkHelper {
         val color = json.optString("c", "").ifBlank { json.optString("color", "blue") }
         val notes = json.optString("n", "").ifBlank { json.optString("notes", "") }.takeIf { it.isNotBlank() }
         val category = json.optString("cat", "").ifBlank { json.optString("category", "") }.takeIf { it.isNotBlank() }
+        val expiryDate = json.optString("exp", "").ifBlank { json.optString("expiryDate", "") }.takeIf { it.isNotBlank() }
+        val supportPhone = json.optString("sp", "").ifBlank { json.optString("supportPhone", "") }.takeIf { it.isNotBlank() }
+        val linkedPhone = json.optString("lp", "").ifBlank { json.optString("linkedPhone", "") }.takeIf { it.isNotBlank() }
+        val website = json.optString("w", "").ifBlank { json.optString("website", "") }.takeIf { it.isNotBlank() }
 
         return if (barcode.isNotBlank() || title.isNotBlank()) {
             SharedCardPayload(
@@ -225,7 +257,11 @@ object CardDeepLinkHelper {
                 barcodeFormat = format,
                 colorHex = color,
                 notes = notes,
-                categoryName = category
+                categoryName = category,
+                expiryDate = expiryDate,
+                supportPhone = supportPhone,
+                linkedPhone = linkedPhone,
+                website = website
             )
         } else null
     }

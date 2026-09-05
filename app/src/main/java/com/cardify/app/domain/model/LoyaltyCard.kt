@@ -17,7 +17,11 @@ data class LoyaltyCard(
     val isFavorite: Boolean = false,
     val useCount: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
-    val lastUsedAt: Long = System.currentTimeMillis()
+    val lastUsedAt: Long = System.currentTimeMillis(),
+    val expiryDate: String? = null,
+    val supportPhone: String? = null,
+    val linkedPhone: String? = null,
+    val website: String? = null
 )
 
 fun CardEntity.toDomain(category: CategoryEntity? = null): LoyaltyCard {
@@ -34,7 +38,11 @@ fun CardEntity.toDomain(category: CategoryEntity? = null): LoyaltyCard {
         isFavorite = isFavorite,
         useCount = useCount,
         createdAt = createdAt,
-        lastUsedAt = lastUsedAt
+        lastUsedAt = lastUsedAt,
+        expiryDate = expiryDate,
+        supportPhone = supportPhone,
+        linkedPhone = linkedPhone,
+        website = website
     )
 }
 
@@ -50,6 +58,10 @@ fun LoyaltyCard.toEntity(): CardEntity {
         isFavorite = isFavorite,
         useCount = useCount,
         createdAt = createdAt,
-        lastUsedAt = lastUsedAt
+        lastUsedAt = lastUsedAt,
+        expiryDate = expiryDate,
+        supportPhone = supportPhone,
+        linkedPhone = linkedPhone,
+        website = website
     )
 }

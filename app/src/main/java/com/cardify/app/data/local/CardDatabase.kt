@@ -29,9 +29,18 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE cards ADD COLUMN expiryDate TEXT")
+        db.execSQL("ALTER TABLE cards ADD COLUMN supportPhone TEXT")
+        db.execSQL("ALTER TABLE cards ADD COLUMN linkedPhone TEXT")
+        db.execSQL("ALTER TABLE cards ADD COLUMN website TEXT")
+    }
+}
+
 @Database(
     entities = [CardEntity::class, CategoryEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -51,7 +60,7 @@ abstract class CardDatabase : RoomDatabase() {
                     CardDatabase::class.java,
                     "cardify_database.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .addCallback(DatabaseCallback())
                     .fallbackToDestructiveMigration()
                     .build()

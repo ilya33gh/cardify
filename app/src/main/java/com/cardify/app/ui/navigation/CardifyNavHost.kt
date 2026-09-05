@@ -159,7 +159,10 @@ fun CardifyNavHost(
                                     title = result.title,
                                     colorHex = result.colorHex,
                                     notes = result.notes,
-                                    categoryName = result.categoryName
+                                    categoryName = result.categoryName,
+                                    supportPhone = result.supportPhone,
+                                    linkedPhone = result.linkedPhone,
+                                    website = result.website
                                 )
                             ) {
                                 popUpTo(NavRoute.AiCapture.route) { inclusive = true }
@@ -205,6 +208,22 @@ fun CardifyNavHost(
                     navArgument("categoryName") {
                         type = NavType.StringType
                         defaultValue = ""
+                    },
+                    navArgument("supportPhone") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                    navArgument("linkedPhone") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                    navArgument("website") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                    navArgument("expiryDate") {
+                        type = NavType.StringType
+                        defaultValue = ""
                     }
                 )
             ) { backStackEntry ->
@@ -214,6 +233,10 @@ fun CardifyNavHost(
                 val colorHex = backStackEntry.arguments?.getString("colorHex")?.takeIf { it.isNotBlank() }
                 val notes = backStackEntry.arguments?.getString("notes")?.takeIf { it.isNotBlank() }
                 val categoryName = backStackEntry.arguments?.getString("categoryName")?.takeIf { it.isNotBlank() }
+                val supportPhone = backStackEntry.arguments?.getString("supportPhone")?.takeIf { it.isNotBlank() }
+                val linkedPhone = backStackEntry.arguments?.getString("linkedPhone")?.takeIf { it.isNotBlank() }
+                val website = backStackEntry.arguments?.getString("website")?.takeIf { it.isNotBlank() }
+                val expiryDate = backStackEntry.arguments?.getString("expiryDate")?.takeIf { it.isNotBlank() }
 
                 val addEditViewModel: AddEditCardViewModel = viewModel(
                     factory = AddEditCardViewModel.Factory(
@@ -225,7 +248,11 @@ fun CardifyNavHost(
                         initialTitle = title,
                         initialColorHex = colorHex,
                         initialNotes = notes,
-                        initialCategoryName = categoryName
+                        initialCategoryName = categoryName,
+                        initialSupportPhone = supportPhone,
+                        initialLinkedPhone = linkedPhone,
+                        initialWebsite = website,
+                        initialExpiryDate = expiryDate
                     )
                 )
                 AddEditCardScreen(

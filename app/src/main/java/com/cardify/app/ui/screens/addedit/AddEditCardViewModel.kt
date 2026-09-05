@@ -20,6 +20,10 @@ data class AddEditCardUiState(
     val selectedCategoryId: Long? = null,
     val selectedColorHex: String = "blue",
     val notes: String = "",
+    val expiryDate: String = "",
+    val supportPhone: String = "",
+    val linkedPhone: String = "",
+    val website: String = "",
     val isFavorite: Boolean = false,
     val useCount: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
@@ -40,7 +44,11 @@ class AddEditCardViewModel(
     initialTitle: String? = null,
     initialColorHex: String? = null,
     initialNotes: String? = null,
-    initialCategoryName: String? = null
+    initialCategoryName: String? = null,
+    initialSupportPhone: String? = null,
+    initialLinkedPhone: String? = null,
+    initialWebsite: String? = null,
+    initialExpiryDate: String? = null
 ) : ViewModel() {
 
     private val _formState = MutableStateFlow(
@@ -49,7 +57,11 @@ class AddEditCardViewModel(
             barcodeValue = initialBarcodeValue ?: "",
             barcodeFormat = BarcodeFormatEnum.fromString(initialFormatName),
             selectedColorHex = CardColorPalette.findOption(initialColorHex ?: "")?.id ?: "blue",
-            notes = initialNotes ?: ""
+            notes = initialNotes ?: "",
+            supportPhone = initialSupportPhone ?: "",
+            linkedPhone = initialLinkedPhone ?: "",
+            website = initialWebsite ?: "",
+            expiryDate = initialExpiryDate ?: ""
         )
     )
 
@@ -89,6 +101,10 @@ class AddEditCardViewModel(
                             selectedCategoryId = card.categoryId,
                             selectedColorHex = CardColorPalette.findOption(card.colorHex)?.id ?: card.colorHex,
                             notes = card.notes,
+                            expiryDate = card.expiryDate ?: "",
+                            supportPhone = card.supportPhone ?: "",
+                            linkedPhone = card.linkedPhone ?: "",
+                            website = card.website ?: "",
                             isFavorite = card.isFavorite,
                             useCount = card.useCount,
                             createdAt = card.createdAt,
@@ -106,6 +122,10 @@ class AddEditCardViewModel(
     fun onCategorySelected(categoryId: Long?) = _formState.update { it.copy(selectedCategoryId = categoryId) }
     fun onColorSelected(hex: String) = _formState.update { it.copy(selectedColorHex = hex) }
     fun onNotesChanged(notes: String) = _formState.update { it.copy(notes = notes) }
+    fun onExpiryDateChanged(value: String) = _formState.update { it.copy(expiryDate = value) }
+    fun onSupportPhoneChanged(value: String) = _formState.update { it.copy(supportPhone = value) }
+    fun onLinkedPhoneChanged(value: String) = _formState.update { it.copy(linkedPhone = value) }
+    fun onWebsiteChanged(value: String) = _formState.update { it.copy(website = value) }
     fun onFavoriteToggle() = _formState.update { it.copy(isFavorite = !it.isFavorite) }
 
     fun saveCard() {
@@ -172,6 +192,10 @@ class AddEditCardViewModel(
                 categoryId = currentState.selectedCategoryId,
                 colorHex = currentState.selectedColorHex,
                 notes = currentState.notes.trim(),
+                expiryDate = currentState.expiryDate.trim().takeIf { it.isNotBlank() },
+                supportPhone = currentState.supportPhone.trim().takeIf { it.isNotBlank() },
+                linkedPhone = currentState.linkedPhone.trim().takeIf { it.isNotBlank() },
+                website = currentState.website.trim().takeIf { it.isNotBlank() },
                 isFavorite = currentState.isFavorite,
                 useCount = currentState.useCount,
                 createdAt = currentState.createdAt,
@@ -199,7 +223,11 @@ class AddEditCardViewModel(
         private val initialTitle: String? = null,
         private val initialColorHex: String? = null,
         private val initialNotes: String? = null,
-        private val initialCategoryName: String? = null
+        private val initialCategoryName: String? = null,
+        private val initialSupportPhone: String? = null,
+        private val initialLinkedPhone: String? = null,
+        private val initialWebsite: String? = null,
+        private val initialExpiryDate: String? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -212,7 +240,11 @@ class AddEditCardViewModel(
                 initialTitle = initialTitle,
                 initialColorHex = initialColorHex,
                 initialNotes = initialNotes,
-                initialCategoryName = initialCategoryName
+                initialCategoryName = initialCategoryName,
+                initialSupportPhone = initialSupportPhone,
+                initialLinkedPhone = initialLinkedPhone,
+                initialWebsite = initialWebsite,
+                initialExpiryDate = initialExpiryDate
             ) as T
         }
     }

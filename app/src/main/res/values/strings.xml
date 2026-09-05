@@ -240,4 +240,17 @@
     <string name="scanner_hint_align_barcode">Наведите камеру на штрихкод или QR-код</string>
     <string name="scanner_barcode_detected">Штрихкод обнаружен</string>
     <string name="scanner_qr_detected">QR-код обнаружен</string>
+
+    <!-- Additional card fields -->
+    <string name="card_expiry_label">Срок действия</string>
+    <string name="card_expiry_placeholder">ДД.ММ.ГГГГ или ММ/ГГ</string>
+    <string name="card_support_phone_label">Телефон поддержки</string>
+    <string name="card_support_phone_placeholder">8 800 000-00-00</string>
+    <string name="card_linked_phone_label">Привязанный телефон</string>
+    <string name="card_linked_phone_placeholder">+7 900 000-00-00</string>
+    <string name="card_website_label">Сайт магазина</string>
+    <string name="card_website_placeholder">example.com</string>
+    <string name="card_additional_details">Дополнительные данные</string>
+    <string name="card_call_action">Позвонить</string>
+    <string name="card_open_website_action">Открыть сайт</string>
 </resources>

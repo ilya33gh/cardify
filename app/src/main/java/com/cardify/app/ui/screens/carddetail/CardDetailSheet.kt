@@ -4,8 +4,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,16 +17,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Notes
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +80,21 @@ fun CardDetailSheet(
 
     val windowSizeInfo = MaterialThemeAdaptive
 
+    val hasExtraDetails = !card.expiryDate.isNullOrBlank() ||
+            !card.supportPhone.isNullOrBlank() ||
+            !card.linkedPhone.isNullOrBlank() ||
+            !card.website.isNullOrBlank()
+
+    var isExpanded by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(isExpanded) {
+        if (isExpanded) {
+            delay(100)
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -95,7 +114,19 @@ fun CardDetailSheet(
                 .widthIn(max = 620.dp)
                 .padding(horizontal = windowSizeInfo.horizontalPadding)
                 .padding(top = 10.dp, bottom = 32.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState)
+                .pointerInput(hasExtraDetails, isExpanded) {
+                    if (!hasExtraDetails) return@pointerInput
+                    detectVerticalDragGestures { _, dragAmount ->
+                        if (dragAmount < -15f && !isExpanded) {
+                            hapticHelper.performClick()
+                            isExpanded = true
+                        } else if (dragAmount > 20f && isExpanded && scrollState.value == 0) {
+                            hapticHelper.performClick()
+                            isExpanded = false
+                        }
+                    }
+                },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Category Capsule Header (if present)
@@ -334,6 +365,31 @@ fun CardDetailSheet(
                     }
                 }
             }
+
+            // Expandable Additional Details Section (Hidden by default, revealed on swipe up)
+            if (hasExtraDetails) {
+                AnimatedVisibility(
+                    visible = isExpanded,
+                    enter = expandVertically(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioLowBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ) + fadeIn(tween(250)),
+                    exit = shrinkVertically(animationSpec = tween(250)) + fadeOut(tween(200))
+                ) {
+                    ExtraDetailsSection(
+                        card = card,
+                        onCollapse = {
+                            hapticHelper.performClick()
+                            isExpanded = false
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 18.dp)
+                    )
+                }
+            }
         }
     }
 
@@ -397,5 +453,276 @@ fun CardDetailSheet(
             card = card,
             onDismiss = { showFullScreenBarcode = false }
         )
+    }
+}
+
+@Composable
+private fun ExtraDetailsSection(
+    card: LoyaltyCard,
+    onCollapse: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val hapticHelper = rememberHapticHelper()
+    val copiedToastText = stringResource(R.string.copied_toast)
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+        tonalElevation = 2.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Section Header with collapse button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.card_additional_details),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = ManropeFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                IconButton(
+                    onClick = onCollapse,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                thickness = 1.dp
+            )
+
+            // Expiry Date (if present)
+            if (!card.expiryDate.isNullOrBlank()) {
+                ExtraDetailItemRow(
+                    icon = Icons.Rounded.CalendarToday,
+                    label = stringResource(R.string.card_expiry_label),
+                    value = card.expiryDate
+                )
+            }
+
+            // Support Phone (if present)
+            if (!card.supportPhone.isNullOrBlank()) {
+                val phone = card.supportPhone
+                ExtraDetailItemRow(
+                    icon = Icons.Rounded.SupportAgent,
+                    label = stringResource(R.string.card_support_phone_label),
+                    value = phone,
+                    trailingContent = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            // Call Action
+                            IconButton(
+                                onClick = {
+                                    hapticHelper.performClick()
+                                    val clean = phone.filter { it.isDigit() || it == '+' }
+                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$clean"))
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (_: Throwable) {}
+                                },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Call,
+                                    contentDescription = stringResource(R.string.card_call_action),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            // Copy Action
+                            IconButton(
+                                onClick = {
+                                    hapticHelper.performClick()
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Phone", phone))
+                                    Toast.makeText(context, copiedToastText, Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.copy_action),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+
+            // Linked Phone (if present)
+            if (!card.linkedPhone.isNullOrBlank()) {
+                val phone = card.linkedPhone
+                ExtraDetailItemRow(
+                    icon = Icons.Rounded.Smartphone,
+                    label = stringResource(R.string.card_linked_phone_label),
+                    value = phone,
+                    trailingContent = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            // Call Action
+                            IconButton(
+                                onClick = {
+                                    hapticHelper.performClick()
+                                    val clean = phone.filter { it.isDigit() || it == '+' }
+                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$clean"))
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (_: Throwable) {}
+                                },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Call,
+                                    contentDescription = stringResource(R.string.card_call_action),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            // Copy Action
+                            IconButton(
+                                onClick = {
+                                    hapticHelper.performClick()
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Phone", phone))
+                                    Toast.makeText(context, copiedToastText, Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.copy_action),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+
+            // Store Website (if present)
+            if (!card.website.isNullOrBlank()) {
+                val site = card.website
+                ExtraDetailItemRow(
+                    icon = Icons.Rounded.Language,
+                    label = stringResource(R.string.card_website_label),
+                    value = site,
+                    trailingContent = {
+                        IconButton(
+                            onClick = {
+                                hapticHelper.performClick()
+                                val url = if (!site.startsWith("http://", ignoreCase = true) &&
+                                    !site.startsWith("https://", ignoreCase = true)
+                                ) {
+                                    "https://$site"
+                                } else site
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                try {
+                                    context.startActivity(intent)
+                                } catch (_: Throwable) {
+                                    Toast.makeText(context, "Не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = stringResource(R.string.card_open_website_action),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtraDetailItemRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    trailingContent: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.weight(1f, fill = false),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontFamily = OnestFamily,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (trailingContent != null) {
+            trailingContent()
+        }
     }
 }
