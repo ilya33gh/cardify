@@ -295,6 +295,8 @@
         .preview-area {
             position: relative;
             width: 100%;
+            overflow: hidden;
+            border-radius: var(--radius-lg);
         }
 
         .card-preview {
@@ -305,9 +307,35 @@
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            min-height: 245px;
+            height: 280px;
+            min-height: 280px;
+            max-height: 280px;
+            box-sizing: border-box;
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
-            transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.25s ease, background-color 0.25s ease;
+            transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1), opacity 0.22s cubic-bezier(0.2, 0, 0, 1), background-color 0.25s ease;
+            user-select: none;
+            touch-action: pan-y;
+            will-change: transform, opacity;
+        }
+
+        .card-preview.slide-out-left {
+            transform: translateX(-42px);
+            opacity: 0;
+        }
+
+        .card-preview.slide-in-right {
+            transform: translateX(42px);
+            opacity: 0;
+        }
+
+        .card-preview.slide-out-right {
+            transform: translateX(42px);
+            opacity: 0;
+        }
+
+        .card-preview.slide-in-left {
+            transform: translateX(-42px);
+            opacity: 0;
         }
 
         .card-preview::before {
@@ -327,6 +355,8 @@
             justify-content: space-between;
             gap: 12px;
             z-index: 1;
+            height: 44px;
+            flex-shrink: 0;
         }
 
         .card-brand-info {
@@ -391,69 +421,86 @@
             letter-spacing: 0.4px;
         }
 
-        /* Barcode Area inside Card */
+        /* Barcode Area inside Card - strictly identical height for all barcode/QR types */
         .card-barcode-box {
             background-color: #FFFFFF;
             border-radius: var(--radius-md);
-            padding: 16px 14px 10px;
-            margin-top: 16px;
+            padding: 10px 14px 8px;
+            margin-top: 12px;
+            height: 126px;
+            min-height: 126px;
+            max-height: 126px;
+            box-sizing: border-box;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
             z-index: 1;
+            flex-shrink: 0;
         }
 
         .barcode-svg-container {
             width: 100%;
+            height: 74px;
+            max-height: 74px;
             display: flex;
             justify-content: center;
             align-items: center;
             overflow: hidden;
-            min-height: 72px;
         }
 
         .barcode-svg-container svg {
             max-width: 100%;
-            height: auto;
-            max-height: 84px;
+            height: 56px;
+            max-height: 56px;
         }
 
         .barcode-qr-container {
-            padding: 8px;
+            width: 100%;
+            height: 74px;
+            max-height: 74px;
             display: flex;
             justify-content: center;
             align-items: center;
+            padding: 0;
         }
 
         .barcode-qr-container img, .barcode-qr-container canvas {
-            max-width: 135px;
-            height: auto;
-            border-radius: 10px;
+            width: 70px;
+            height: 70px;
+            max-width: 70px;
+            max-height: 70px;
+            border-radius: 6px;
         }
 
         .barcode-value-text {
             font-family: var(--font-mono);
-            font-size: 15.5px;
+            font-size: 15px;
             font-weight: 700;
             letter-spacing: 2px;
             color: #14171A;
-            margin-top: 8px;
+            margin-top: 6px;
+            height: 20px;
+            line-height: 20px;
             text-align: center;
             word-break: break-all;
+            flex-shrink: 0;
         }
 
         .card-notes {
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: 500;
             opacity: 0.92;
-            margin-top: 12px;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
+            margin-top: 8px;
+            height: 18px;
+            min-height: 18px;
+            max-height: 18px;
+            line-height: 18px;
+            white-space: nowrap;
             overflow: hidden;
-            line-height: 1.35;
+            text-overflow: ellipsis;
+            flex-shrink: 0;
         }
 
         /* Bundle Navigation (if multiple cards) */
@@ -725,7 +772,9 @@
             }
             .card-preview {
                 padding: 16px;
-                min-height: 220px;
+                height: 270px;
+                min-height: 270px;
+                max-height: 270px;
             }
             .card-title {
                 font-size: 18px;
@@ -1102,6 +1151,7 @@
         initTheme();
         setLanguage(currentLang);
         setupFdroidQr();
+        setupCardGestures();
 
         const urlParams = new URLSearchParams(window.location.search);
         const dataParam = urlParams.get('data');
@@ -1239,13 +1289,14 @@
             expEl.style.display = 'none';
         }
 
-        // Notes
+        // Notes - strictly maintain fixed height
         const notesEl = document.getElementById('cardNotes');
         if (card.notes && card.notes.trim().length > 0) {
             notesEl.textContent = card.notes;
-            notesEl.style.display = '-webkit-box';
+            notesEl.style.visibility = 'visible';
         } else {
-            notesEl.style.display = 'none';
+            notesEl.innerHTML = '&nbsp;';
+            notesEl.style.visibility = 'hidden';
         }
 
         // Value text
@@ -1287,8 +1338,8 @@
                 try {
                     new QRCode(qrBox, {
                         text: value,
-                        width: 124,
-                        height: 124,
+                        width: 70,
+                        height: 70,
                         colorDark: "#101418",
                         colorLight: "#FFFFFF",
                         correctLevel: QRCode.CorrectLevel.M
@@ -1316,7 +1367,7 @@
                         format: jsBarcodeFmt,
                         lineColor: "#111827",
                         width: 2.0,
-                        height: 60,
+                        height: 54,
                         displayValue: false,
                         margin: 0
                     });
@@ -1326,7 +1377,7 @@
                             format: "CODE128",
                             lineColor: "#111827",
                             width: 2.0,
-                            height: 60,
+                            height: 54,
                             displayValue: false,
                             margin: 0
                         });
@@ -1400,21 +1451,83 @@
         });
     }
 
+    let isAnimatingCard = false;
+
+    function switchCard(targetIndex, direction) {
+        if (isAnimatingCard || targetIndex === currentCardIndex || !parsedCards[targetIndex]) return;
+        isAnimatingCard = true;
+
+        const cardView = document.getElementById('cardView');
+        const dir = direction || (targetIndex > currentCardIndex ? 'next' : 'prev');
+        const outClass = dir === 'next' ? 'slide-out-left' : 'slide-out-right';
+        const inClass = dir === 'next' ? 'slide-in-right' : 'slide-in-left';
+
+        cardView.classList.add(outClass);
+
+        setTimeout(() => {
+            currentCardIndex = targetIndex;
+            renderCardUI(currentCardIndex);
+
+            cardView.classList.remove(outClass);
+            cardView.classList.add(inClass);
+
+            // Force reflow
+            void cardView.offsetWidth;
+
+            cardView.classList.remove(inClass);
+
+            setTimeout(() => {
+                isAnimatingCard = false;
+            }, 230);
+        }, 180);
+    }
+
     function goToCard(idx) {
-        currentCardIndex = idx;
-        renderCardUI(currentCardIndex);
+        if (idx === currentCardIndex) return;
+        switchCard(idx, idx > currentCardIndex ? 'next' : 'prev');
     }
 
     function nextCard() {
         if (parsedCards.length <= 1) return;
-        currentCardIndex = (currentCardIndex + 1) % parsedCards.length;
-        renderCardUI(currentCardIndex);
+        const nextIdx = (currentCardIndex + 1) % parsedCards.length;
+        switchCard(nextIdx, 'next');
     }
 
     function prevCard() {
         if (parsedCards.length <= 1) return;
-        currentCardIndex = (currentCardIndex - 1 + parsedCards.length) % parsedCards.length;
-        renderCardUI(currentCardIndex);
+        const prevIdx = (currentCardIndex - 1 + parsedCards.length) % parsedCards.length;
+        switchCard(prevIdx, 'prev');
+    }
+
+    function setupCardGestures() {
+        const cardView = document.getElementById('cardView');
+        if (!cardView) return;
+
+        let startX = 0;
+        let startY = 0;
+
+        cardView.addEventListener('touchstart', (e) => {
+            if (e.touches && e.touches.length === 1) {
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        cardView.addEventListener('touchend', (e) => {
+            if (parsedCards.length <= 1 || !e.changedTouches) return;
+            const endX = e.changedTouches[0].clientX;
+            const endY = e.changedTouches[0].clientY;
+            const diffX = endX - startX;
+            const diffY = endY - startY;
+
+            if (Math.abs(diffX) > 35 && Math.abs(diffX) > Math.abs(diffY)) {
+                if (diffX < 0) {
+                    nextCard();
+                } else {
+                    prevCard();
+                }
+            }
+        }, { passive: true });
     }
 
     /* --- Import Linking & Auto-Redirect --- */
