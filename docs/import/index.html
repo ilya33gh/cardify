@@ -1,108 +1,1337 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cardify — Импорт карты лояльности</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cardify — Импорт карт лояльности</title>
+    <meta name="description" content="Импорт карт лояльности в Cardify — быстрый, безопасный и автономный кошелек с открытым исходным кодом.">
+    <meta name="theme-color" content="#2F6BFF">
+
+    <!-- Open Graph / Meta -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Cardify — Импорт карты лояльности">
+    <meta property="og:description" content="Нажмите, чтобы открыть и сохранить карту лояльности в Cardify.">
+    <meta property="og:image" content="https://ilya33gh.github.io/cardify/icon.png">
+
+    <!-- Fonts: Onest & Material Symbols -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,600,0,0" />
+
+    <!-- External Libraries: JsBarcode & QRCode & Pako for zlib decompression -->
+    <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+
     <style>
         :root {
-            --primary: #2563eb;
-            --bg: #f8fafc;
-            --card-bg: #ffffff;
-            --text: #0f172a;
-            --text-secondary: #64748b;
+            /* Material Design 3 Expressive Tokens (Light Theme) */
+            --md-sys-color-surface: #F8F9FA;
+            --md-sys-color-surface-dim: #DEDFE3;
+            --md-sys-color-surface-container-lowest: #FFFFFF;
+            --md-sys-color-surface-container-low: #F3F4F7;
+            --md-sys-color-surface-container: #ECEEF2;
+            --md-sys-color-surface-container-high: #E6E8ED;
+            --md-sys-color-surface-container-highest: #E0E2E7;
+            --md-sys-color-on-surface: #191C1E;
+            --md-sys-color-on-surface-variant: #43474E;
+            --md-sys-color-primary: #1A56DB;
+            --md-sys-color-on-primary: #FFFFFF;
+            --md-sys-color-primary-container: #D8E2FF;
+            --md-sys-color-on-primary-container: #001A42;
+            --md-sys-color-secondary: #565F71;
+            --md-sys-color-secondary-container: #DAE2F9;
+            --md-sys-color-on-secondary-container: #131C2B;
+            --md-sys-color-outline: #74777F;
+            --md-sys-color-outline-variant: #C4C6CF;
+            --md-sys-color-shadow: rgba(0, 0, 0, 0.08);
+
+            --radius-xs: 8px;
+            --radius-sm: 12px;
+            --radius-md: 16px;
+            --radius-lg: 24px;
+            --radius-xl: 28px;
+            --radius-full: 9999px;
+            --font-family: 'Onest', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
         }
+
         @media (prefers-color-scheme: dark) {
             :root {
-                --primary: #3b82f6;
-                --bg: #0f172a;
-                --card-bg: #1e293b;
-                --text: #f8fafc;
-                --text-secondary: #94a3b8;
+                /* Material Design 3 Expressive Tokens (Dark Theme) */
+                --md-sys-color-surface: #101317;
+                --md-sys-color-surface-dim: #101317;
+                --md-sys-color-surface-container-lowest: #0B0E12;
+                --md-sys-color-surface-container-low: #181C20;
+                --md-sys-color-surface-container: #1D2024;
+                --md-sys-color-surface-container-high: #272A2F;
+                --md-sys-color-surface-container-highest: #32353A;
+                --md-sys-color-on-surface: #E1E2E8;
+                --md-sys-color-on-surface-variant: #C4C6CF;
+                --md-sys-color-primary: #AEC6FF;
+                --md-sys-color-on-primary: #002E6C;
+                --md-sys-color-primary-container: #1A56DB;
+                --md-sys-color-on-primary-container: #D8E2FF;
+                --md-sys-color-secondary: #BEC6DC;
+                --md-sys-color-secondary-container: #3E4759;
+                --md-sys-color-on-secondary-container: #DAE2F9;
+                --md-sys-color-outline: #8E9099;
+                --md-sys-color-outline-variant: #44474F;
+                --md-sys-color-shadow: rgba(0, 0, 0, 0.45);
             }
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            font-family: var(--font-family);
+            background-color: var(--md-sys-color-surface);
+            color: var(--md-sys-color-on-surface);
             min-height: 100vh;
-            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px;
+            transition: background-color 0.3s ease, color 0.3s ease;
         }
-        .container {
-            background-color: var(--card-bg);
-            border-radius: 28px;
-            padding: 32px 24px;
-            max-width: 440px;
+
+        .page-wrapper {
             width: 100%;
-            text-align: center;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+            max-width: 460px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
         }
-        .icon {
-            width: 72px;
-            height: 72px;
-            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-            border-radius: 22px;
-            margin: 0 auto 20px;
+
+        /* Top Bar: Brand & Language Toggle */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 6px;
+        }
+
+        .brand-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .app-logo {
+            width: 38px;
+            height: 38px;
+            background: linear-gradient(135deg, #2F6BFF, #1E448A);
+            border-radius: 12px;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: white;
-            font-size: 32px;
-            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(47, 107, 255, 0.35);
         }
-        h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
-        p { color: var(--text-secondary); font-size: 15px; line-height: 1.5; margin-bottom: 24px; }
-        .btn {
-            display: inline-block;
+
+        .app-logo svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .brand-title {
+            font-size: 19px;
+            font-weight: 800;
+            letter-spacing: -0.4px;
+            line-height: 1.15;
+        }
+
+        .brand-tag {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--md-sys-color-on-surface-variant);
+            letter-spacing: 0.2px;
+        }
+
+        .lang-toggle {
+            background-color: var(--md-sys-color-surface-container);
+            border: 1px solid var(--md-sys-color-outline-variant);
+            color: var(--md-sys-color-on-surface);
+            padding: 6px 12px;
+            border-radius: var(--radius-full);
+            font-family: var(--font-family);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .lang-toggle:hover {
+            background-color: var(--md-sys-color-surface-container-high);
+        }
+
+        /* Main Card Container */
+        .main-card {
+            background-color: var(--md-sys-color-surface-container-lowest);
+            border-radius: var(--radius-xl);
+            padding: 24px 20px;
+            box-shadow: 0 12px 32px var(--md-sys-color-shadow), 0 2px 6px rgba(0, 0, 0, 0.04);
+            border: 1px solid var(--md-sys-color-outline-variant);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Section Headings */
+        .section-header {
+            text-align: center;
+        }
+
+        .section-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background-color: var(--md-sys-color-secondary-container);
+            color: var(--md-sys-color-on-secondary-container);
+            padding: 4px 12px;
+            border-radius: var(--radius-full);
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .section-badge .material-symbols-rounded {
+            font-size: 15px;
+        }
+
+        .section-title {
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: -0.4px;
+            margin-bottom: 4px;
+            line-height: 1.2;
+        }
+
+        .section-subtitle {
+            font-size: 14px;
+            color: var(--md-sys-color-on-surface-variant);
+            line-height: 1.4;
+        }
+
+        /* Card Preview Area */
+        .preview-area {
+            position: relative;
             width: 100%;
-            background-color: var(--primary);
-            color: white;
+        }
+
+        .card-preview {
+            border-radius: var(--radius-lg);
+            padding: 16px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 220px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.25s ease;
+        }
+
+        .card-preview::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 180px;
+            height: 180px;
+            background: radial-gradient(circle at top right, rgba(255, 255, 255, 0.28), transparent 70%);
+            pointer-events: none;
+        }
+
+        .card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            z-index: 1;
+        }
+
+        .card-brand-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .card-monogram {
+            width: 38px;
+            height: 38px;
+            border-radius: var(--radius-sm);
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+
+        .card-title-box {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.2;
+        }
+
+        .card-category-pill {
+            display: inline-block;
+            align-self: flex-start;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: var(--radius-full);
+            background: rgba(0, 0, 0, 0.15);
+            margin-top: 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 180px;
+        }
+
+        .card-expiry-badge {
+            font-size: 12px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.22);
+            padding: 4px 8px;
+            border-radius: var(--radius-sm);
+            white-space: nowrap;
+            letter-spacing: 0.3px;
+        }
+
+        /* Barcode Area inside Card */
+        .card-barcode-box {
+            background-color: #FFFFFF;
+            border-radius: var(--radius-md);
+            padding: 12px 10px 8px;
+            margin-top: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            z-index: 1;
+        }
+
+        .barcode-svg-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            min-height: 60px;
+        }
+
+        .barcode-svg-container svg {
+            max-width: 100%;
+            height: auto;
+            max-height: 75px;
+        }
+
+        .barcode-qr-container {
+            padding: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .barcode-qr-container img, .barcode-qr-container canvas {
+            max-width: 120px;
+            height: auto;
+            border-radius: 8px;
+        }
+
+        .barcode-value-text {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 1.6px;
+            color: #191C1E;
+            margin-top: 6px;
+            text-align: center;
+            word-break: break-all;
+        }
+
+        .card-notes {
+            font-size: 12px;
+            font-weight: 500;
+            opacity: 0.9;
+            margin-top: 10px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            line-height: 1.3;
+        }
+
+        /* Bundle Navigation (if multiple cards) */
+        .bundle-controls {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 12px;
+            padding: 0 4px;
+        }
+
+        .bundle-dots {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .bundle-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--md-sys-color-outline-variant);
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .bundle-dot.active {
+            width: 22px;
+            border-radius: 4px;
+            background-color: var(--md-sys-color-primary);
+        }
+
+        .bundle-nav-btn {
+            background-color: var(--md-sys-color-surface-container);
+            border: none;
+            border-radius: var(--radius-full);
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--md-sys-color-on-surface);
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .bundle-nav-btn:hover {
+            background-color: var(--md-sys-color-surface-container-high);
+        }
+
+        /* Primary Import Button (M3 Filled Button) */
+        .btn-import {
+            background-color: var(--md-sys-color-primary);
+            color: var(--md-sys-color-on-primary);
+            text-decoration: none;
+            border: none;
+            width: 100%;
             padding: 16px 20px;
-            border-radius: 18px;
+            border-radius: var(--radius-full);
+            font-family: var(--font-family);
+            font-size: 16px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(26, 86, 219, 0.35);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.2s ease;
+        }
+
+        .btn-import:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 24px rgba(26, 86, 219, 0.45);
+        }
+
+        .btn-import:active {
+            transform: translateY(1px);
+        }
+
+        .btn-import .material-symbols-rounded {
+            font-size: 22px;
+        }
+
+        /* Auto-open Indicator Notice */
+        .redirect-notice {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--md-sys-color-on-surface-variant);
+            text-align: center;
+        }
+
+        .redirect-notice .spinner {
+            width: 14px;
+            height: 14px;
+            border: 2px solid var(--md-sys-color-primary);
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Divider */
+        .divider {
+            height: 1px;
+            background-color: var(--md-sys-color-outline-variant);
+            width: 100%;
+            margin: 4px 0;
+            opacity: 0.6;
+        }
+
+        /* Downloads Section */
+        .downloads-section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .downloads-label {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--md-sys-color-on-surface-variant);
+            text-align: center;
+        }
+
+        .download-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .btn-download {
+            background-color: var(--md-sys-color-surface-container);
+            color: var(--md-sys-color-on-surface);
+            border: 1px solid var(--md-sys-color-outline-variant);
+            padding: 12px 14px;
+            border-radius: var(--radius-md);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 13.5px;
+            font-weight: 700;
+            transition: all 0.2s ease;
+        }
+
+        .btn-download:hover {
+            background-color: var(--md-sys-color-surface-container-high);
+            transform: translateY(-1px);
+        }
+
+        .btn-download svg {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+
+        /* Desktop QR Code Block */
+        .desktop-qr-block {
+            display: none;
+            background-color: var(--md-sys-color-surface-container-low);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            align-items: center;
+            gap: 16px;
+            border: 1px dashed var(--md-sys-color-outline-variant);
+        }
+
+        .desktop-qr-canvas {
+            width: 80px;
+            height: 80px;
+            background: white;
+            border-radius: 8px;
+            padding: 4px;
+            flex-shrink: 0;
+        }
+
+        .desktop-qr-text {
+            font-size: 12.5px;
+            color: var(--md-sys-color-on-surface-variant);
+            line-height: 1.4;
+        }
+
+        .desktop-qr-text strong {
+            color: var(--md-sys-color-on-surface);
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        /* Loading / Error States */
+        .state-container {
+            text-align: center;
+            padding: 30px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .state-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background-color: var(--md-sys-color-surface-container);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--md-sys-color-primary);
+        }
+
+        .state-icon .material-symbols-rounded {
+            font-size: 28px;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            font-size: 12px;
+            color: var(--md-sys-color-outline);
+            margin-top: 8px;
+        }
+
+        .footer a {
+            color: var(--md-sys-color-primary);
             text-decoration: none;
             font-weight: 600;
-            font-size: 16px;
-            margin-bottom: 12px;
-            transition: opacity 0.2s;
-        }
-        .btn:hover { opacity: 0.9; }
-        .btn-outline {
-            background-color: transparent;
-            border: 2px solid var(--text-secondary);
-            color: var(--text);
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="icon">💳</div>
-        <h1>Карта лояльности</h1>
-        <p>Для добавления этой карты в ваш кошелек откройте ее в приложении <b>Cardify</b>.</p>
-        
-        <a id="openBtn" href="#" class="btn">Открыть в Cardify</a>
-        <a href="https://f-droid.org/" class="btn btn-outline">Скачать Cardify на F-Droid</a>
-    </div>
 
-    <script>
-        const params = new URLSearchParams(window.location.search);
-        const data = params.get('data');
-        const openBtn = document.getElementById('openBtn');
-        
-        if (data) {
-            const cardifyAppUrl = `cardify://import?data=${data}`;
-            openBtn.href = cardifyAppUrl;
-            
-            // Try to auto-open if on mobile
-            if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
-                window.location.href = cardifyAppUrl;
+<div class="page-wrapper">
+    <!-- Top Header -->
+    <header class="top-bar">
+        <a href="https://github.com/ilya33gh/cardify" class="brand-pill" target="_blank" rel="noopener">
+            <div class="app-logo">
+                <svg viewBox="0 0 108 108" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <g transform="translate(27.84, 27.42) scale(2.2676)">
+                        <path d="M3.604 7.197l7.138-3.109a0.96 0.96 0 011.27.527l4.924 11.902a1 1 0 01-.514 1.304l-7.137 3.109a0.96 0.96 0 01-1.271-.527L3.09 8.501a1 1 0 01.514-1.304z" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M15 4h1a1 1 0 011 1v3.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M20 6c.264.112.52.217.768.315a1 1 0 01.53 1.311l-2.298 5.374" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </g>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Cardify</span>
+                <span class="brand-tag" data-i18n="tagline">Кошелек карт • Open Source</span>
+            </div>
+        </a>
+
+        <button id="langBtn" class="lang-toggle" onclick="toggleLanguage()">RU / EN</button>
+    </header>
+
+    <!-- Main Card Body -->
+    <main class="main-card">
+        <!-- Section Header -->
+        <div class="section-header">
+            <div id="sectionBadge" class="section-badge">
+                <span class="material-symbols-rounded">cloud_download</span>
+                <span id="badgeText" data-i18n="badge_ready">Готово к импорту</span>
+            </div>
+            <h1 id="mainTitle" class="section-title" data-i18n="header_title">Карта лояльности</h1>
+            <p id="mainSubtitle" class="section-subtitle" data-i18n="header_subtitle">Нажмите кнопку ниже, чтобы сохранить карту в кошелек Cardify</p>
+        </div>
+
+        <!-- Dynamic Content: Card Preview or State -->
+        <div id="contentContainer">
+            <!-- Loading State -->
+            <div id="loadingState" class="state-container">
+                <div class="spinner" style="width: 32px; height: 32px; border-width: 3px;"></div>
+                <p style="font-size: 14px; font-weight: 600;" data-i18n="loading">Чтение данных карты...</p>
+            </div>
+
+            <!-- Card Preview Area -->
+            <div id="previewArea" class="preview-area" style="display: none;">
+                <div id="cardView" class="card-preview">
+                    <div class="card-top">
+                        <div class="card-brand-info">
+                            <div id="cardMonogram" class="card-monogram">C</div>
+                            <div class="card-title-box">
+                                <span id="cardTitle" class="card-title">Магнит</span>
+                                <span id="cardCategory" class="card-category-pill">Продукты</span>
+                            </div>
+                        </div>
+                        <div id="cardExpiry" class="card-expiry-badge" style="display: none;">12/28</div>
+                    </div>
+
+                    <div class="card-barcode-box">
+                        <div id="barcodeSvgContainer" class="barcode-svg-container">
+                            <svg id="barcodeSvg"></svg>
+                        </div>
+                        <div id="barcodeQrContainer" class="barcode-qr-container" style="display: none;">
+                            <div id="barcodeQr"></div>
+                        </div>
+                        <div id="barcodeValue" class="barcode-value-text">1234567890123</div>
+                    </div>
+
+                    <div id="cardNotes" class="card-notes" style="display: none;"></div>
+                </div>
+
+                <!-- Bundle Controls (if multiple cards) -->
+                <div id="bundleControls" class="bundle-controls">
+                    <button class="bundle-nav-btn" onclick="prevCard()">
+                        <span class="material-symbols-rounded">chevron_left</span>
+                    </button>
+                    <div id="bundleDots" class="bundle-dots"></div>
+                    <button class="bundle-nav-btn" onclick="nextCard()">
+                        <span class="material-symbols-rounded">chevron_right</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Empty / Error State (if no data) -->
+            <div id="emptyState" class="state-container" style="display: none;">
+                <div class="state-icon">
+                    <span class="material-symbols-rounded">credit_card_off</span>
+                </div>
+                <h2 style="font-size: 18px; font-weight: 700;" data-i18n="empty_title">Ссылка без данных</h2>
+                <p style="font-size: 13.5px; color: var(--md-sys-color-on-surface-variant); max-width: 320px;" data-i18n="empty_desc">
+                    Чтобы импортировать карту, откройте ссылку, которой с вами поделились из приложения Cardify.
+                </p>
+            </div>
+        </div>
+
+        <!-- Action Button -->
+        <a id="btnImport" href="#" class="btn-import" style="display: none;">
+            <span class="material-symbols-rounded">download_for_offline</span>
+            <span id="btnImportText" data-i18n="btn_import">Импортировать в Cardify</span>
+        </a>
+
+        <!-- Auto-redirect notice -->
+        <div id="redirectNotice" class="redirect-notice" style="display: none;">
+            <div class="spinner"></div>
+            <span data-i18n="redirecting">Открываем в приложении Cardify...</span>
+        </div>
+
+        <!-- Desktop QR Code Assistant -->
+        <div id="desktopQrBlock" class="desktop-qr-block">
+            <div id="desktopQr" class="desktop-qr-canvas"></div>
+            <div class="desktop-qr-text">
+                <strong data-i18n="desktop_qr_title">Открыть на телефоне</strong>
+                <span data-i18n="desktop_qr_desc">Наведите камеру смартфона, чтобы открыть и добавить карту в Cardify.</span>
+            </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Downloads Section -->
+        <section class="downloads-section">
+            <div class="downloads-label" data-i18n="downloads_title">У вас еще не установлен Cardify?</div>
+            <div class="download-buttons">
+                <!-- F-Droid -->
+                <a href="https://f-droid.org/packages/com.cardify.app/" class="btn-download" target="_blank" rel="noopener">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-1.0002s.4482-1.0002.9993-1.0002c.552 0 .9993.4486.9993 1.0002 0 .5516-.4473 1.0002-.9993 1.0002m-11.046 0c-.552 0-.9993-.4486-.9993-1.0002s.4473-1.0002.9993-1.0002c.5511 0 .9993.4486.9993 1.0002 0 .5516-.4482 1.0002-.9993 1.0002m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.152-.5666.4166.4166 0 00-.568.1525l-2.0223 3.503c-1.6026-.732-3.3995-1.1444-5.1365-1.1444-1.737 0-3.5339.4124-5.1365 1.1444L4.8372 5.4481a.4166.4166 0 00-.568-.1525.416.416 0 00-.152.5666l1.9973 3.4592C2.6889 11.1867.3438 14.6589 0 18.761h24c-.3438-4.1021-2.6889-7.5743-6.1185-9.4396"/>
+                    </svg>
+                    <span>F-Droid</span>
+                </a>
+
+                <!-- GitHub Releases (APK) -->
+                <a href="https://github.com/ilya33gh/cardify/releases/latest" class="btn-download" target="_blank" rel="noopener">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+                    </svg>
+                    <span>GitHub APK</span>
+                </a>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>Cardify • Ultra-Expressive M3 • Offline-First • <a href="https://github.com/ilya33gh/cardify" target="_blank">GitHub</a></p>
+    </footer>
+</div>
+
+<script>
+    /* --- Translations (RU / EN) --- */
+    const I18N = {
+        ru: {
+            tagline: "Кошелек карт • Open Source",
+            badge_ready: "Готово к импорту",
+            badge_bundle: "Пакет: {n} карт",
+            header_title: "Карта лояльности",
+            header_bundle_title: "Пакет карт",
+            header_subtitle: "Нажмите кнопку ниже, чтобы сохранить карту в кошелек Cardify",
+            header_bundle_subtitle: "Нажмите кнопку ниже, чтобы сохранить все карты в кошелек Cardify",
+            btn_import: "Импортировать в Cardify",
+            btn_import_bundle: "Импортировать все карты ({n})",
+            redirecting: "Открываем в приложении Cardify...",
+            loading: "Чтение данных карты...",
+            empty_title: "Ссылка без данных",
+            empty_desc: "Чтобы импортировать карту, откройте ссылку, которой с вами поделились из приложения Cardify.",
+            downloads_title: "У вас еще не установлен Cardify?",
+            desktop_qr_title: "Открыть на телефоне",
+            desktop_qr_desc: "Наведите камеру смартфона, чтобы открыть и добавить карту в Cardify."
+        },
+        en: {
+            tagline: "Cards Wallet • Open Source",
+            badge_ready: "Ready to import",
+            badge_bundle: "Bundle: {n} cards",
+            header_title: "Loyalty Card",
+            header_bundle_title: "Card Bundle",
+            header_subtitle: "Tap the button below to add this card to your Cardify wallet",
+            header_bundle_subtitle: "Tap the button below to add all cards to your Cardify wallet",
+            btn_import: "Import to Cardify",
+            btn_import_bundle: "Import all cards ({n})",
+            redirecting: "Opening in Cardify app...",
+            loading: "Reading card data...",
+            empty_title: "No card data in link",
+            empty_desc: "To import cards, please open a link shared directly from the Cardify app.",
+            downloads_title: "Don't have Cardify installed yet?",
+            desktop_qr_title: "Open on your phone",
+            desktop_qr_desc: "Scan with your phone's camera to open and add cards to Cardify."
+        }
+    };
+
+    let currentLang = (navigator.language && navigator.language.toLowerCase().startsWith('ru')) ? 'ru' : 'en';
+
+    function setLanguage(lang) {
+        currentLang = lang;
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (I18N[lang] && I18N[lang][key]) {
+                el.textContent = I18N[lang][key];
+            }
+        });
+        document.getElementById('langBtn').textContent = lang === 'ru' ? 'RU / EN' : 'EN / RU';
+        if (parsedCards.length > 0) {
+            renderCardUI(currentCardIndex);
+        }
+    }
+
+    function toggleLanguage() {
+        setLanguage(currentLang === 'ru' ? 'en' : 'ru');
+    }
+
+    /* --- Cardify Palette (Identical to CardColorPalette.kt) --- */
+    const CARD_PALETTE = {
+        red:      { light: '#FCA5A5', dark: '#9E1B24', textLight: '#4F141B', textDark: '#FFEBEF' },
+        blue:     { light: '#93C5FD', dark: '#1E448A', textLight: '#0F2847', textDark: '#EBF3FF' },
+        green:    { light: '#86EFAC', dark: '#156836', textLight: '#0B381C', textDark: '#EAFAEC' },
+        orange:   { light: '#FDBA74', dark: '#A8380A', textLight: '#4A1E06', textDark: '#FFF2EA' },
+        purple:   { light: '#C4B5FD', dark: '#5B21B6', textLight: '#2C125E', textDark: '#F6EEFF' },
+        cyan:     { light: '#67E8F9', dark: '#09607A', textLight: '#062E3B', textDark: '#E6FAFF' },
+        yellow:   { light: '#FCD34D', dark: '#9A5805', textLight: '#3E2400', textDark: '#FFF8E7' },
+        indigo:   { light: '#A5B4FC', dark: '#312E81', textLight: '#1E1B5E', textDark: '#EEF0FF' },
+        pink:     { light: '#F472B6', dark: '#881343', textLight: '#420C26', textDark: '#FFEBF4' },
+        emerald:  { light: '#5EEAD4', dark: '#0F6B64', textLight: '#093632', textDark: '#E6FAF7' },
+        coral:    { light: '#D4BFA8', dark: '#883D24', textLight: '#3E2114', textDark: '#FFF0EB' },
+        graphite: { light: '#CBD5E1', dark: '#282E3A', textLight: '#1E2430', textDark: '#F1F4F9' }
+    };
+
+    function resolveCardColors(colorKey) {
+        const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const key = (colorKey || 'blue').toLowerCase().trim();
+        const palette = CARD_PALETTE[key];
+        if (palette) {
+            return {
+                bg: isDark ? palette.dark : palette.light,
+                text: isDark ? palette.textDark : palette.textLight
+            };
+        }
+        // Custom hex fallback
+        if (key.startsWith('#') || /^[0-9a-fA-F]{6}$/.test(key)) {
+            const hex = key.startsWith('#') ? key : '#' + key;
+            return { bg: hex, text: isDark ? '#FFFFFF' : '#1A1C1E' };
+        }
+        const def = CARD_PALETTE.blue;
+        return { bg: isDark ? def.dark : def.light, text: isDark ? def.textDark : def.textLight };
+    }
+
+    /* --- Data Decompression (Zlib Deflate) --- */
+    function base64UrlToBytes(base64Url) {
+        let base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        while (base64.length % 4 !== 0) {
+            base64 += '=';
+        }
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+    }
+
+    async function decompressPayload(base64Url) {
+        const bytes = base64UrlToBytes(base64Url);
+
+        // 1. Try pako if loaded
+        if (window.pako && typeof window.pako.inflate === 'function') {
+            try {
+                return window.pako.inflate(bytes, { to: 'string' });
+            } catch (err) {
+                console.warn('pako.inflate error:', err);
+            }
+        }
+
+        // 2. Try native DecompressionStream('deflate')
+        if (typeof DecompressionStream !== 'undefined') {
+            try {
+                const ds = new DecompressionStream('deflate');
+                const writer = ds.writable.getWriter();
+                writer.write(bytes);
+                writer.close();
+                const response = new Response(ds.readable);
+                const arrayBuffer = await response.arrayBuffer();
+                return new TextDecoder().decode(arrayBuffer);
+            } catch (e) {
+                // Fallback to raw deflate
+                try {
+                    const dsRaw = new DecompressionStream('deflate-raw');
+                    const writerRaw = dsRaw.writable.getWriter();
+                    writerRaw.write(bytes);
+                    writerRaw.close();
+                    const responseRaw = new Response(dsRaw.readable);
+                    const arrayBufferRaw = await responseRaw.arrayBuffer();
+                    return new TextDecoder().decode(arrayBufferRaw);
+                } catch (err2) {
+                    console.warn('DecompressionStream error:', err2);
+                }
+            }
+        }
+
+        throw new Error('Decompression unavailable');
+    }
+
+    /* --- State & UI Logic --- */
+    let parsedCards = [];
+    let currentCardIndex = 0;
+
+    async function initPage() {
+        setLanguage(currentLang);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const dataParam = urlParams.get('data');
+
+        // Check if desktop to show QR code helper
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        if (!isMobile) {
+            setupDesktopQr(window.location.href);
+        }
+
+        if (!dataParam) {
+            // Check uncompressed fallback params
+            const fallbackBarcode = urlParams.get('barcode') || urlParams.get('barcodeValue');
+            const fallbackTitle = urlParams.get('title');
+            if (fallbackBarcode || fallbackTitle) {
+                parsedCards = [{
+                    title: fallbackTitle || (currentLang === 'ru' ? 'Карта' : 'Card'),
+                    barcode: fallbackBarcode || '',
+                    format: urlParams.get('format') || 'CODE_128',
+                    color: urlParams.get('color') || 'blue',
+                    category: urlParams.get('category'),
+                    notes: urlParams.get('notes')
+                }];
+                showPreview();
+                setupImportLinks(dataParam);
+                return;
+            }
+
+            showEmptyState();
+            return;
+        }
+
+        // Attempt decompressing data param
+        try {
+            // Give deferred scripts up to 250ms to attach if needed
+            if (!window.pako && typeof DecompressionStream === 'undefined') {
+                await new Promise(r => setTimeout(r, 200));
+            }
+
+            const jsonString = await decompressPayload(dataParam);
+            const dataObj = JSON.parse(jsonString);
+
+            if (Array.isArray(dataObj)) {
+                parsedCards = dataObj.map(normalizeCard);
+            } else if (dataObj.cards && Array.isArray(dataObj.cards)) {
+                parsedCards = dataObj.cards.map(normalizeCard);
+            } else {
+                parsedCards = [normalizeCard(dataObj)];
+            }
+
+            if (parsedCards.length === 0) {
+                showEmptyState();
+                return;
+            }
+
+            showPreview();
+            setupImportLinks(dataParam);
+
+            // Attempt mobile auto-redirect
+            if (isMobile && /Android/i.test(navigator.userAgent)) {
+                triggerAutoRedirect(dataParam);
+            }
+
+        } catch (err) {
+            console.error('Failed to parse card data:', err);
+            showEmptyState();
+        }
+    }
+
+    function normalizeCard(obj) {
+        return {
+            title: obj.t || obj.title || (currentLang === 'ru' ? 'Карта лояльности' : 'Loyalty Card'),
+            barcode: obj.b || obj.barcode || obj.barcodeValue || '',
+            format: obj.f || obj.format || 'CODE_128',
+            color: obj.c || obj.color || 'blue',
+            category: obj.cat || obj.category || null,
+            notes: obj.n || obj.notes || null,
+            expiryDate: obj.exp || obj.expiryDate || null
+        };
+    }
+
+    function showEmptyState() {
+        document.getElementById('loadingState').style.display = 'none';
+        document.getElementById('previewArea').style.display = 'none';
+        document.getElementById('emptyState').style.display = 'flex';
+        document.getElementById('btnImport').style.display = 'none';
+        document.getElementById('sectionBadge').style.display = 'none';
+    }
+
+    function showPreview() {
+        document.getElementById('loadingState').style.display = 'none';
+        document.getElementById('emptyState').style.display = 'none';
+        document.getElementById('previewArea').style.display = 'block';
+        document.getElementById('btnImport').style.display = 'flex';
+
+        currentCardIndex = 0;
+        renderCardUI(currentCardIndex);
+
+        if (parsedCards.length > 1) {
+            setupBundleControls();
+        }
+    }
+
+    function renderCardUI(index) {
+        const card = parsedCards[index];
+        if (!card) return;
+
+        // Card header text
+        if (parsedCards.length > 1) {
+            document.getElementById('badgeText').textContent = I18N[currentLang].badge_bundle.replace('{n}', parsedCards.length);
+            document.getElementById('mainTitle').textContent = I18N[currentLang].header_bundle_title;
+            document.getElementById('mainSubtitle').textContent = I18N[currentLang].header_bundle_subtitle;
+            document.getElementById('btnImportText').textContent = I18N[currentLang].btn_import_bundle.replace('{n}', parsedCards.length);
+        } else {
+            document.getElementById('badgeText').textContent = I18N[currentLang].badge_ready;
+            document.getElementById('mainTitle').textContent = card.title;
+            document.getElementById('mainSubtitle').textContent = I18N[currentLang].header_subtitle;
+            document.getElementById('btnImportText').textContent = I18N[currentLang].btn_import;
+        }
+
+        // Colors
+        const colors = resolveCardColors(card.color);
+        const cardView = document.getElementById('cardView');
+        cardView.style.backgroundColor = colors.bg;
+        cardView.style.color = colors.text;
+
+        // Title & Monogram
+        document.getElementById('cardTitle').textContent = card.title;
+        const initial = card.title.trim().charAt(0).toUpperCase() || 'C';
+        document.getElementById('cardMonogram').textContent = initial;
+
+        // Category
+        const catEl = document.getElementById('cardCategory');
+        if (card.category && card.category.trim().length > 0) {
+            catEl.textContent = card.category;
+            catEl.style.display = 'inline-block';
+        } else {
+            catEl.style.display = 'none';
+        }
+
+        // Expiry
+        const expEl = document.getElementById('cardExpiry');
+        if (card.expiryDate && card.expiryDate.trim().length > 0) {
+            expEl.textContent = card.expiryDate;
+            expEl.style.display = 'block';
+        } else {
+            expEl.style.display = 'none';
+        }
+
+        // Notes
+        const notesEl = document.getElementById('cardNotes');
+        if (card.notes && card.notes.trim().length > 0) {
+            notesEl.textContent = card.notes;
+            notesEl.style.display = '-webkit-box';
+        } else {
+            notesEl.style.display = 'none';
+        }
+
+        // Value text
+        const barcodeVal = card.barcode || '—';
+        document.getElementById('barcodeValue').textContent = formatBarcodeDisplay(barcodeVal, card.format);
+
+        // Render Barcode Graphic
+        renderBarcodeGraphic(barcodeVal, card.format);
+
+        // Update bundle dots
+        if (parsedCards.length > 1) {
+            updateBundleDots(index);
+        }
+    }
+
+    function formatBarcodeDisplay(value, format) {
+        if (!value) return '';
+        // Group digits neatly like standard cards (e.g. 1234  5678  9012)
+        if (/^\d{12,16}$/.test(value)) {
+            return value.replace(/(\d{4})/g, '$1  ').trim();
+        }
+        return value;
+    }
+
+    function renderBarcodeGraphic(value, format) {
+        const fmt = (format || 'CODE_128').toUpperCase();
+        const svgContainer = document.getElementById('barcodeSvgContainer');
+        const qrContainer = document.getElementById('barcodeQrContainer');
+        const qrBox = document.getElementById('barcodeQr');
+
+        const is2D = fmt.includes('QR') || fmt.includes('AZTEC') || fmt.includes('DATA_MATRIX');
+
+        if (is2D) {
+            svgContainer.style.display = 'none';
+            qrContainer.style.display = 'flex';
+            qrBox.innerHTML = '';
+
+            if (window.QRCode) {
+                try {
+                    new QRCode(qrBox, {
+                        text: value,
+                        width: 108,
+                        height: 108,
+                        colorDark: "#000000",
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                } catch (e) {
+                    drawFallbackQr(qrBox, value);
+                }
+            } else {
+                drawFallbackQr(qrBox, value);
             }
         } else {
-            openBtn.style.display = 'none';
+            qrContainer.style.display = 'none';
+            svgContainer.style.display = 'flex';
+
+            let jsBarcodeFmt = 'CODE128';
+            if (fmt.includes('EAN_13') || fmt === 'EAN13') jsBarcodeFmt = 'EAN13';
+            else if (fmt.includes('EAN_8') || fmt === 'EAN8') jsBarcodeFmt = 'EAN8';
+            else if (fmt.includes('UPC_A') || fmt === 'UPCA') jsBarcodeFmt = 'UPC';
+            else if (fmt.includes('CODE_39') || fmt === 'CODE39') jsBarcodeFmt = 'CODE39';
+            else if (fmt.includes('ITF')) jsBarcodeFmt = 'ITF14';
+
+            if (window.JsBarcode) {
+                try {
+                    JsBarcode("#barcodeSvg", value, {
+                        format: jsBarcodeFmt,
+                        lineColor: "#111827",
+                        width: 1.8,
+                        height: 52,
+                        displayValue: false,
+                        margin: 0
+                    });
+                } catch (e) {
+                    // Fallback to CODE128 if specific format failed (e.g. bad checksum)
+                    try {
+                        JsBarcode("#barcodeSvg", value, {
+                            format: "CODE128",
+                            lineColor: "#111827",
+                            width: 1.8,
+                            height: 52,
+                            displayValue: false,
+                            margin: 0
+                        });
+                    } catch (err2) {
+                        drawFallbackBarcode(svgContainer);
+                    }
+                }
+            } else {
+                drawFallbackBarcode(svgContainer);
+            }
         }
-    </script>
+    }
+
+    function drawFallbackBarcode(container) {
+        container.innerHTML = `
+            <svg viewBox="0 0 200 48" style="width: 80%; height: 48px;">
+                <rect x="10" y="0" width="3" height="48" fill="#191C1E"/>
+                <rect x="16" y="0" width="2" height="48" fill="#191C1E"/>
+                <rect x="22" y="0" width="5" height="48" fill="#191C1E"/>
+                <rect x="30" y="0" width="2" height="48" fill="#191C1E"/>
+                <rect x="36" y="0" width="4" height="48" fill="#191C1E"/>
+                <rect x="44" y="0" width="2" height="48" fill="#191C1E"/>
+                <rect x="52" y="0" width="6" height="48" fill="#191C1E"/>
+                <rect x="62" y="0" width="3" height="48" fill="#191C1E"/>
+                <rect x="68" y="0" width="2" height="48" fill="#191C1E"/>
+                <rect x="74" y="0" width="5" height="48" fill="#191C1E"/>
+                <rect x="84" y="0" width="3" height="48" fill="#191C1E"/>
+                <rect x="92" y="0" width="6" height="48" fill="#191C1E"/>
+                <rect x="102" y="0" width="2" height="48" fill="#191C1E"/>
+                <rect x="108" y="0" width="4" height="48" fill="#191C1E"/>
+                <rect x="116" y="0" width="3" height="48" fill="#191C1E"/>
+                <rect x="124" y="0" width="5" height="48" fill="#191C1E"/>
+                <rect x="134" y="0" width="2" height="48" fill="#191C1E"/>
+                <rect x="140" y="0" width="4" height="48" fill="#191C1E"/>
+                <rect x="148" y="0" width="6" height="48" fill="#191C1E"/>
+                <rect x="158" y="0" width="3" height="48" fill="#191C1E"/>
+                <rect x="166" y="0" width="2" height="48" fill="#191C1E"/>
+                <rect x="174" y="0" width="5" height="48" fill="#191C1E"/>
+                <rect x="184" y="0" width="3" height="48" fill="#191C1E"/>
+            </svg>
+        `;
+    }
+
+    function drawFallbackQr(container, value) {
+        container.innerHTML = `
+            <div style="font-size: 11px; font-weight: bold; color: #555; padding: 12px 0;">
+                [QR-код: ${value}]
+            </div>
+        `;
+    }
+
+    /* --- Bundle Controls (Next / Prev) --- */
+    function setupBundleControls() {
+        document.getElementById('bundleControls').style.display = 'flex';
+        const dotsBox = document.getElementById('bundleDots');
+        dotsBox.innerHTML = '';
+        parsedCards.forEach((_, idx) => {
+            const dot = document.createElement('div');
+            dot.className = 'bundle-dot' + (idx === 0 ? ' active' : '');
+            dot.onclick = () => goToCard(idx);
+            dotsBox.appendChild(dot);
+        });
+    }
+
+    function updateBundleDots(activeIdx) {
+        const dots = document.querySelectorAll('.bundle-dot');
+        dots.forEach((dot, idx) => {
+            if (idx === activeIdx) dot.classList.add('active');
+            else dot.classList.remove('active');
+        });
+    }
+
+    function goToCard(idx) {
+        currentCardIndex = idx;
+        renderCardUI(currentCardIndex);
+    }
+
+    function nextCard() {
+        if (parsedCards.length <= 1) return;
+        currentCardIndex = (currentCardIndex + 1) % parsedCards.length;
+        renderCardUI(currentCardIndex);
+    }
+
+    function prevCard() {
+        if (parsedCards.length <= 1) return;
+        currentCardIndex = (currentCardIndex - 1 + parsedCards.length) % parsedCards.length;
+        renderCardUI(currentCardIndex);
+    }
+
+    /* --- Import Linking & Auto-Redirect --- */
+    function setupImportLinks(dataParam) {
+        const btn = document.getElementById('btnImport');
+        if (!dataParam) {
+            btn.style.display = 'none';
+            return;
+        }
+
+        const customSchemeUrl = `cardify://import?data=${dataParam}`;
+        const intentUrl = `intent://import?data=${encodeURIComponent(dataParam)}#Intent;scheme=cardify;package=com.cardify.app;end`;
+
+        btn.onclick = (e) => {
+            e.preventDefault();
+            attemptAppLaunch(customSchemeUrl, intentUrl);
+        };
+        btn.href = customSchemeUrl;
+    }
+
+    function attemptAppLaunch(customSchemeUrl, intentUrl) {
+        const isAndroid = /Android/i.test(navigator.userAgent);
+        if (isAndroid) {
+            // Direct intent URI works smoothly on Android Chrome & browsers
+            window.location.href = intentUrl;
+            setTimeout(() => {
+                window.location.href = customSchemeUrl;
+            }, 500);
+        } else {
+            window.location.href = customSchemeUrl;
+        }
+    }
+
+    function triggerAutoRedirect(dataParam) {
+        const notice = document.getElementById('redirectNotice');
+        notice.style.display = 'flex';
+
+        setTimeout(() => {
+            const customSchemeUrl = `cardify://import?data=${dataParam}`;
+            const intentUrl = `intent://import?data=${encodeURIComponent(dataParam)}#Intent;scheme=cardify;package=com.cardify.app;end`;
+            attemptAppLaunch(customSchemeUrl, intentUrl);
+
+            // Hide spinner after 2 seconds so the page remains clean and usable
+            setTimeout(() => {
+                notice.style.display = 'none';
+            }, 2000);
+        }, 600);
+    }
+
+    /* --- Desktop QR Code Generation --- */
+    function setupDesktopQr(pageUrl) {
+        const block = document.getElementById('desktopQrBlock');
+        const box = document.getElementById('desktopQr');
+        block.style.display = 'flex';
+
+        setTimeout(() => {
+            if (window.QRCode) {
+                try {
+                    new QRCode(box, {
+                        text: pageUrl,
+                        width: 72,
+                        height: 72,
+                        colorDark: "#101418",
+                        colorLight: "#FFFFFF",
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                } catch (_) {}
+            }
+        }, 300);
+    }
+
+    // Initialize when DOM is ready
+    window.addEventListener('DOMContentLoaded', initPage);
+</script>
+
 </body>
 </html>
