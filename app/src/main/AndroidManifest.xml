@@ -37,14 +37,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Cardify Deep Link for Shared Cards (Custom scheme and HTTPS App Links) -->
-            <intent-filter android:autoVerify="false">
+            <!-- 1. Cardify Custom Scheme: cardify://import -->
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="cardify"
                     android:host="import" />
+            </intent-filter>
+
+            <!-- 2. HTTPS App Links: https://ilya33gh.github.io/cardify/import -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
                     android:host="ilya33gh.github.io"

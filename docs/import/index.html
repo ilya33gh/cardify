@@ -1539,11 +1539,14 @@
         }
 
         const customSchemeUrl = `cardify://import?data=${dataParam}`;
-        btn.href = customSchemeUrl;
+        const safeIntentUrl = `intent://import?data=${encodeURIComponent(dataParam)}#Intent;scheme=cardify;end`;
+        const isAndroid = /Android/i.test(navigator.userAgent);
+
+        btn.href = isAndroid ? safeIntentUrl : customSchemeUrl;
         btn.onclick = (e) => {
-            e.preventDefault();
-            // Direct launch of Cardify custom scheme (no intent, no Google Play redirection)
-            window.location.href = customSchemeUrl;
+            setTimeout(() => {
+                window.location.href = customSchemeUrl;
+            }, 400);
         };
     }
 
