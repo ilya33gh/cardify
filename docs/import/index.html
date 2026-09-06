@@ -548,31 +548,6 @@
             font-size: 26px;
         }
 
-        /* Auto-open Notice */
-        .redirect-notice {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            font-size: 13.5px;
-            font-weight: 600;
-            color: var(--md-sys-color-on-surface-variant);
-            text-align: center;
-        }
-
-        .redirect-notice .spinner {
-            width: 16px;
-            height: 16px;
-            border: 2px solid var(--md-sys-color-primary);
-            border-top-color: transparent;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
         /* Divider */
         .divider {
             height: 1px;
@@ -880,12 +855,6 @@
             <span id="btnImportText" data-i18n="btn_import">Импортировать в Cardify</span>
         </a>
 
-        <!-- Auto-redirect notice -->
-        <div id="redirectNotice" class="redirect-notice" style="display: none;">
-            <div class="spinner"></div>
-            <span data-i18n="redirecting">Открываем в приложении Cardify...</span>
-        </div>
-
         <div class="divider"></div>
 
         <!-- Downloads Section with F-Droid QR Code -->
@@ -949,7 +918,6 @@
             header_bundle_subtitle: "Нажмите кнопку ниже, чтобы сохранить все карты в кошелек Cardify",
             btn_import: "Импортировать в Cardify",
             btn_import_bundle: "Импортировать все карты ({n})",
-            redirecting: "Открываем в приложении Cardify...",
             loading: "Чтение данных карты...",
             empty_title: "Ссылка без данных",
             empty_desc: "Чтобы импортировать карту, откройте ссылку, которой с вами поделились из приложения Cardify.",
@@ -968,7 +936,6 @@
             header_bundle_subtitle: "Tap the button below to add all cards to your Cardify wallet",
             btn_import: "Import to Cardify",
             btn_import_bundle: "Import all cards ({n})",
-            redirecting: "Opening in Cardify app...",
             loading: "Reading card data...",
             empty_title: "No card data in link",
             empty_desc: "To import cards, please open a link shared directly from the Cardify app.",
@@ -1185,12 +1152,6 @@
 
             showPreview();
             setupImportLinks(dataParam);
-
-            // Attempt mobile auto-redirect on Android
-            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-            if (isMobile && /Android/i.test(navigator.userAgent)) {
-                triggerAutoRedirect(dataParam);
-            }
 
         } catch (err) {
             console.error('Failed to parse card data:', err);
@@ -1465,40 +1426,12 @@
         }
 
         const customSchemeUrl = `cardify://import?data=${dataParam}`;
-        const intentUrl = `intent://import?data=${encodeURIComponent(dataParam)}#Intent;scheme=cardify;package=com.cardify.app;end`;
-
+        btn.href = customSchemeUrl;
         btn.onclick = (e) => {
             e.preventDefault();
-            attemptAppLaunch(customSchemeUrl, intentUrl);
-        };
-        btn.href = customSchemeUrl;
-    }
-
-    function attemptAppLaunch(customSchemeUrl, intentUrl) {
-        const isAndroid = /Android/i.test(navigator.userAgent);
-        if (isAndroid) {
-            window.location.href = intentUrl;
-            setTimeout(() => {
-                window.location.href = customSchemeUrl;
-            }, 500);
-        } else {
+            // Direct launch of Cardify custom scheme (no intent, no Google Play redirection)
             window.location.href = customSchemeUrl;
-        }
-    }
-
-    function triggerAutoRedirect(dataParam) {
-        const notice = document.getElementById('redirectNotice');
-        notice.style.display = 'flex';
-
-        setTimeout(() => {
-            const customSchemeUrl = `cardify://import?data=${dataParam}`;
-            const intentUrl = `intent://import?data=${encodeURIComponent(dataParam)}#Intent;scheme=cardify;package=com.cardify.app;end`;
-            attemptAppLaunch(customSchemeUrl, intentUrl);
-
-            setTimeout(() => {
-                notice.style.display = 'none';
-            }, 2200);
-        }, 650);
+        };
     }
 
     /* --- F-Droid QR Code Generation (Big & High Contrast) --- */
